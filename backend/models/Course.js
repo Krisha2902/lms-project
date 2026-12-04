@@ -132,7 +132,7 @@ courseSchema.index({ instructorId: 1 });
 courseSchema.index({ isPublished: 1, category: 1 });
 
 // Helper to auto-generate slug from title
-courseSchema.pre('save', function (next) {
+courseSchema.pre('save', function () {
     if (this.isModified('title') || !this.slug) {
         const baseSlug = this.title
             .toLowerCase()
@@ -141,7 +141,6 @@ courseSchema.pre('save', function (next) {
         // Append short timestamp suffix to avoid duplicate collisions
         this.slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
     }
-    next();
 });
 
 const Course = mongoose.model('Course', courseSchema);

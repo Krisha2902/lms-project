@@ -4,8 +4,12 @@ const {
     getMyEnrolledCourses,
     checkEnrollmentStatus
 } = require('../controllers/enrollmentController');
+const { protect } = require('../middleware/auth');
 
 const router = express.Router();
+
+// All enrollment endpoints require an authenticated user
+router.use(protect);
 
 // Enroll in a course (Idempotent)
 router.post('/enroll/:courseId', enrollInCourse);

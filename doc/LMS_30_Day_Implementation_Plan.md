@@ -25,37 +25,26 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 
 ### 🔹 PHASE 1: Core Architecture, Auth & Access Control
 
-#### [ ] Day 1: User Schema, Password Hashing & JWT Auth (ASSIGNED TO TEAMMATE)
-- [ ] *Teammate Scope*: `models/User.js`, Auth controllers (`register`, `login`, `getMe`), JWT issuance, and login/signup frontend pages.
-- [ ] Backend routes will mount at `/api/auth` once teammate integration is completed.
+#### [x] Day 1: User Schema, Password Hashing & JWT Auth (COMPLETED ✅)
+- [x] `models/User.js` implemented (`name`, `email`, `password` with bcrypt pre-save hash & `select: false`, `role: ['student', 'instructor', 'admin']`, `avatar`, `isActive`).
+- [x] `middleware/auth.js` implemented (`protect` JWT verification & `restrictTo('instructor', 'admin')` RBAC).
+- [x] Auth controllers & routes (`controllers/authController.js`, `routes/authRoutes.js`) mounted at `/api/auth` (`register`, `login`, `me`).
+- [x] Frontend `AuthContext.jsx`, Axios JWT interceptor (`services/api.js`), and Luma-styled `LoginPage.jsx` (`/login`) + `SignupPage.jsx` (`/signup`) wired with `react-router-dom`.
 
-#### [x] Day 2: Course & Curriculum Schema Architecture (COMPLETED)
-- [x] `models/Course.js` implemented with deeply nested hierarchy:
-  - Root: `title`, `slug` (auto-generated from title), `subtitle`, `description`, `instructorId`, `price`, `thumbnailUrl`, `category`, `level`, `isPublished`.
-  - Chapters Subdocument: `chapterId`, `title`, `order`, `summary`.
-  - Lessons Subdocument: `lessonId`, `title`, `order`, `contentType` (`video`, `article`, `quiz`), `videoUrl`, `textContent`, `durationMinutes`, `isFreePreview`.
+#### [x] Day 2: Course & Curriculum Schema Architecture (COMPLETED ✅)
+- [x] `models/Course.js` implemented with deeply nested hierarchy (Chapters → Lessons: `video`, `article`, `quiz`).
 - [x] Compound performance indexes configured for < 200ms latency SLA: `{ slug: 1 }`, `{ instructorId: 1 }`, `{ isPublished: 1, category: 1 }`.
-- [x] Standalone Course Controller (`controllers/courseController.js`) and routes (`routes/courseRoutes.js`) mounted at `/api/courses`.
-- [x] Tested and verified: course creation and browsing operate completely standalone without conflicting with teammate's auth work.
+- [x] Course Controller (`controllers/courseController.js`) and routes (`routes/courseRoutes.js`) hardened with `protect` + `restrictTo('instructor', 'admin')` and strict `req.user._id` ownership.
 
-#### [x] Day 3: Enrollment Engine & Secure Access Gate (COMPLETED)
-- [x] `models/Enrollment.js` schema implemented (`studentId`, `courseId`, `status: ['active', 'completed', 'dropped']`, `enrolledAt`, `lastAccessedAt`).
-- [x] Compound unique index `{ studentId: 1, courseId: 1 }` created to enforce State Machine Integrity and prevent duplicate enrollments at DB level.
-- [x] Query index `{ studentId: 1, status: 1 }` configured for ultra-fast "my-courses" dashboard queries (< 200ms latency SLA).
-- [x] Enrollment controller (`controllers/enrollmentController.js`) and routes (`routes/enrollmentRoutes.js`) mounted at `/api/enrollments`:
-  - `POST /api/enrollments/enroll/:courseId` (idempotent course enrollment)
-  - `GET /api/enrollments/my-courses` (fetch student's enrolled courses with course details)
-  - `GET /api/enrollments/check/:courseId` (real-time enrollment verification)
-- [x] `middleware/checkEnrollment.js` access gatekeeper implemented:
-  - Grants access if student has active enrollment.
-  - Grants access if lesson is marked `isFreePreview: true`.
-  - Blocks unauthorized / non-enrolled students with `403 Forbidden` (`GET /api/courses/:courseId/lessons/:lessonId/content`).
+#### [x] Day 3: Enrollment Engine & Secure Access Gate (COMPLETED ✅)
+- [x] `models/Enrollment.js` schema implemented with compound unique index `{ studentId: 1, courseId: 1 }`.
+- [x] Enrollment routes (`/api/enrollments`) hardened with `protect` middleware and strictly bound to verified `req.user._id`.
+- [x] `middleware/checkEnrollment.js` hardened with JWT verification for locked lessons, while allowing `isFreePreview: true` lessons and course instructor previews.
 
 #### [x] Day 4: Phase 1 Integration Tests & API Contracts (COMPLETED ✅)
-- [x] Standard Postman Collection v2.1 export generated at `doc/LMS_Phase1_Postman_Collection.json` with sample request/response payloads for Courses and Enrollment APIs.
-- [x] Automated Integration Test Suite built at `backend/tests/phase1.integration.js` covering Health Check, 404 Interceptor, Course Validation, ID Format Gates, Access Gatekeeper (locked vs free preview lessons), and SLA Benchmarking.
-- [x] Verified 100% test pass rate (9/9 tests passed) with average latency under 1ms, strictly satisfying the project's `< 200ms API Latency SLA`.
-- [x] Milestone Tag: Phase 1 (Week 1 Core Architecture, Course Schema & Enrollment Access Gates) is verified and ready for Phase 2.
+- [x] Standard Postman Collection v2.1 updated at `doc/LMS_Phase1_Postman_Collection.json` with Auth, Course, and Enrollment Bearer-token endpoints.
+- [x] Automated Integration Test Suite updated at `backend/tests/phase1.integration.js` covering Auth, RBAC (`403`), Enrollment protection (`401`), Access Gatekeeper (`401`/`403`/`200`), and `< 200ms` SLA verification.
+- [x] Milestone Tag: Phase 1 (Week 1 Core Architecture, Auth, Course Schema & Enrollment Access Gates) 100% completed and hardened.
 
 ---
 

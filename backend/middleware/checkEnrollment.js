@@ -1,9 +1,11 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 const Enrollment = require('../models/Enrollment');
 const Course = require('../models/Course');
 const { sendError } = require('../utils/apiResponse');
 
-// Middleware to gate access to course lessons based on enrollment status or free preview
+// Middleware to gate access to course lessons based on JWT enrollment status or free preview
 const checkEnrollment = async (req, res, next) => {
     try {
         const { courseId, lessonId } = req.params;
@@ -13,7 +15,7 @@ const checkEnrollment = async (req, res, next) => {
         }
 
         // Fetch course structure to check free preview status
-        const course = await Course.findById(courseId).select('chapters isPublished').lean();
+        const course = await Course.findById(courseId).select('chapters isPublished instructorId').lean();
         if (!course) {
             return sendError(res, 404, 'Course not found');
         }
@@ -35,24 +37,48 @@ const checkEnrollment = async (req, res, next) => {
             return next();
         }
 
-        // Identify student ID from auth token, body, query, or custom dev header
-        const studentId =
-            (req.user && req.user._id) ||
-            (req.body && req.body.studentId) ||
-            (req.query && req.query.studentId) ||
-            req.headers['x-student-id'];
+        // Require valid JWT token for locked lessons
+        let token;
+        if (
+            req.headers.authorization &&
+            req.headers.authorization.startsWith('Bearer')
+        ) {
+            token = req.headers.authorization.split(' ')[1];
+        }
 
-        if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
+        if (!token) {
             return sendError(
                 res,
                 401,
-                'Authentication or valid Student ID required to access protected lessons'
+                'Authentication required to access locked lessons'
             );
+        }
+
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.JWT_SECRET);
+        } catch (err) {
+            return sendError(res, 401, 'Invalid or expired token');
+        }
+
+        const currentUser = await User.findById(decoded.id).select('_id role isActive').lean();
+        if (!currentUser || !currentUser.isActive) {
+            return sendError(res, 401, 'User belonging to this token is inactive or no longer exists');
+        }
+
+        req.user = currentUser;
+
+        // Allow course instructor or admin to preview their own course content
+        if (
+            currentUser.role === 'admin' ||
+            (course.instructorId && course.instructorId.toString() === currentUser._id.toString())
+        ) {
+            return next();
         }
 
         // Query active enrollment using compound index { studentId: 1, courseId: 1 }
         const enrollment = await Enrollment.findOne({
-            studentId,
+            studentId: currentUser._id,
             courseId,
             status: { $in: ['active', 'completed'] }
         }).lean();

@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 
+const authRoutes = require('./routes/authRoutes');
 const courseRoutes = require('./routes/courseRoutes');
 const enrollmentRoutes = require('./routes/enrollmentRoutes');
 const { sendError } = require('./utils/apiResponse');
@@ -20,7 +21,8 @@ app.get('/', (req, res) => {
     });
 });
 
-// Mount Routes (Auth routes will be mounted by teammate at /api/auth)
+// Mount Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 
