@@ -14,6 +14,7 @@ const getAllPublishedCourses = async (req, res) => {
         // Projection: exclude heavy text contents for listing speed
         const courses = await Course.find(filter)
             .select('title slug subtitle category level price thumbnailUrl instructorId chapters.title chapters.order chapters.lessons.title chapters.lessons.durationMinutes chapters.lessons.isFreePreview')
+            .populate('instructorId', 'name avatar')
             .lean();
 
         return sendSuccess(res, 200, 'Courses retrieved successfully', {
@@ -30,7 +31,9 @@ const getCourseBySlug = async (req, res) => {
     try {
         const { slug } = req.params;
 
-        const course = await Course.findOne({ slug }).lean();
+        const course = await Course.findOne({ slug })
+            .populate('instructorId', 'name avatar email')
+            .lean();
 
         if (!course) {
             return sendError(res, 404, 'Course not found');
@@ -42,7 +45,7 @@ const getCourseBySlug = async (req, res) => {
     }
 };
 
-// Create a new course (Instructor endpoint)
+// Create a new course (Instructor/Admin only - uses verified req.user._id)
 const createCourse = async (req, res) => {
     try {
         const { title, subtitle, description, category, level, price, thumbnailUrl } = req.body;
@@ -50,12 +53,6 @@ const createCourse = async (req, res) => {
         if (!title || !description || !category) {
             return sendError(res, 400, 'Please provide title, description, and category');
         }
-
-        // Use logged-in user ID if present, or body ID, or mock instructor ObjectId for standalone testing
-        const instructorId =
-            (req.user && req.user._id) ||
-            req.body.instructorId ||
-            new mongoose.Types.ObjectId();
 
         const course = await Course.create({
             title,
@@ -65,7 +62,7 @@ const createCourse = async (req, res) => {
             level: level || 'Beginner',
             price: price || 0,
             thumbnailUrl: thumbnailUrl || '',
-            instructorId,
+            instructorId: req.user._id,
             chapters: []
         });
 
@@ -75,13 +72,10 @@ const createCourse = async (req, res) => {
     }
 };
 
-// Get all courses authored by instructor
+// Get all courses authored by the logged-in instructor
 const getInstructorCourses = async (req, res) => {
     try {
-        const instructorId = (req.user && req.user._id) || req.query.instructorId;
-        const filter = instructorId ? { instructorId } : {};
-
-        const courses = await Course.find(filter)
+        const courses = await Course.find({ instructorId: req.user._id })
             .select('title slug category level price isPublished createdAt chapters')
             .lean();
 
@@ -98,6 +92,10 @@ const getInstructorCourses = async (req, res) => {
 const getLessonContent = async (req, res) => {
     try {
         const { courseId, lessonId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(courseId)) {
+            return sendError(res, 400, 'Invalid course ID format');
+        }
 
         const course = await Course.findById(courseId).select('title chapters').lean();
         if (!course) {

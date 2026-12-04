@@ -3,10 +3,11 @@ const Enrollment = require('../models/Enrollment');
 const Course = require('../models/Course');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
-// Enroll in a course (Idempotent: prevents duplicate enrollments)
+// Enroll logged-in student in a course (Idempotent: prevents duplicate enrollments)
 const enrollInCourse = async (req, res) => {
     try {
         const { courseId } = req.params;
+        const studentId = req.user._id;
 
         if (!mongoose.Types.ObjectId.isValid(courseId)) {
             return sendError(res, 400, 'Invalid course ID format');
@@ -17,13 +18,6 @@ const enrollInCourse = async (req, res) => {
         if (!course) {
             return sendError(res, 404, 'Course not found');
         }
-
-        // Resolve student ID from auth token, body, or header
-        const studentId =
-            (req.user && req.user._id) ||
-            req.body.studentId ||
-            req.headers['x-student-id'] ||
-            new mongoose.Types.ObjectId();
 
         // Check if student is already enrolled (Idempotency)
         let enrollment = await Enrollment.findOne({ studentId, courseId });
@@ -52,7 +46,7 @@ const enrollInCourse = async (req, res) => {
         // Handle MongoDB E11000 duplicate key error gracefully
         if (error.code === 11000) {
             const existing = await Enrollment.findOne({
-                studentId: req.body.studentId,
+                studentId: req.user._id,
                 courseId: req.params.courseId
             });
             return sendSuccess(res, 200, 'Already enrolled in this course', {
@@ -64,19 +58,15 @@ const enrollInCourse = async (req, res) => {
     }
 };
 
-// Get all courses enrolled by the current student (< 200ms latency)
+// Get all courses enrolled by the logged-in student (< 200ms latency)
 const getMyEnrolledCourses = async (req, res) => {
     try {
-        const studentId =
-            (req.user && req.user._id) ||
-            req.query.studentId ||
-            req.headers['x-student-id'];
+        const studentId = req.user._id;
 
-        if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
-            return sendError(res, 400, 'Valid Student ID is required to fetch enrolled courses');
-        }
-
-        const enrollments = await Enrollment.find({ studentId, status: 'active' })
+        const enrollments = await Enrollment.find({
+            studentId,
+            status: { $in: ['active', 'completed'] }
+        })
             .populate({
                 path: 'courseId',
                 select: 'title slug subtitle category level thumbnailUrl price chapters.title'
@@ -93,25 +83,14 @@ const getMyEnrolledCourses = async (req, res) => {
     }
 };
 
-// Check if a student is enrolled in a specific course
+// Check if the logged-in student is enrolled in a specific course
 const checkEnrollmentStatus = async (req, res) => {
     try {
         const { courseId } = req.params;
+        const studentId = req.user._id;
 
         if (!mongoose.Types.ObjectId.isValid(courseId)) {
             return sendError(res, 400, 'Invalid course ID format');
-        }
-
-        const studentId =
-            (req.user && req.user._id) ||
-            req.query.studentId ||
-            req.headers['x-student-id'];
-
-        if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
-            return sendSuccess(res, 200, 'Enrollment status checked', {
-                isEnrolled: false,
-                status: null
-            });
         }
 
         const enrollment = await Enrollment.findOne({

@@ -6,19 +6,20 @@ const {
     getInstructorCourses,
     getLessonContent
 } = require('../controllers/courseController');
+const { protect, restrictTo } = require('../middleware/auth');
 const checkEnrollment = require('../middleware/checkEnrollment');
 
 const router = express.Router();
 
-// Public course browsing routes
-router.get('/', getAllPublishedCourses);
-router.get('/:slug', getCourseBySlug);
+// Protected Instructor/Admin routes (declared before /:slug to avoid route shadowing)
+router.get('/instructor/my-courses', protect, restrictTo('instructor', 'admin'), getInstructorCourses);
+router.post('/', protect, restrictTo('instructor', 'admin'), createCourse);
 
 // Secure Lesson Asset Delivery (Protected by checkEnrollment Access Gate)
 router.get('/:courseId/lessons/:lessonId/content', checkEnrollment, getLessonContent);
 
-// Instructor course management routes
-router.post('/', createCourse);
-router.get('/instructor/my-courses', getInstructorCourses);
+// Public course browsing routes
+router.get('/', getAllPublishedCourses);
+router.get('/:slug', getCourseBySlug);
 
 module.exports = router;
