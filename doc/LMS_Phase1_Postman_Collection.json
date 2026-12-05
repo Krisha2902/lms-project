@@ -150,6 +150,20 @@
           }
         },
         {
+          "name": "Get Single Instructor Course By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/instructor/{{sampleCourseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "instructor", "{{sampleCourseId}}"]
+            }
+          }
+        },
+        {
           "name": "Toggle Course Publish Status (Instructor Only)",
           "request": {
             "method": "PUT",

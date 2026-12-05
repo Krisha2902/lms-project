@@ -44,8 +44,7 @@ export default function InstructorLayout({
       label: 'Course Builder',
       to: '/instructor/create',
       icon: LayersIcon,
-      active: location.pathname.startsWith('/instructor/create'),
-      badge: 'Day 6'
+      active: location.pathname.startsWith('/instructor/create')
     },
     {
       label: 'Analytics',

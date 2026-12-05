@@ -4,6 +4,7 @@ const {
     getCourseBySlug,
     createCourse,
     getInstructorCourses,
+    getInstructorCourseById,
     toggleCoursePublish,
     getLessonContent
 } = require('../controllers/courseController');
@@ -14,6 +15,7 @@ const router = express.Router();
 
 // Protected Instructor/Admin routes (declared before /:slug to avoid route shadowing)
 router.get('/instructor/my-courses', protect, restrictTo('instructor', 'admin'), getInstructorCourses);
+router.get('/instructor/:id', protect, restrictTo('instructor', 'admin'), getInstructorCourseById);
 router.post('/', protect, restrictTo('instructor', 'admin'), createCourse);
 router.put('/:id/publish', protect, restrictTo('instructor', 'admin'), toggleCoursePublish);
 

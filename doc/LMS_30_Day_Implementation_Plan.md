@@ -57,12 +57,12 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Backend `PUT /api/courses/:id/publish` toggle endpoint implemented with ownership check and atomic `$set` update.
 - [x] Verified with `backend/tests/day5.instructor.test.js` (6/6 tests passed) and navbar/auth redirects wired for instructors.
 
-#### [ ] Day 6: Step 1 Course Meta Wizard (Creation Form)
-- [ ] Multi-step Course Creation Wizard UI.
-- [ ] Step 1 Form: Title, Subtitle, Category dropdown, Difficulty level (`Beginner`, `Intermediate`, `Advanced`), Price.
-- [ ] Course thumbnail uploader / URL previewer with validation.
-- [ ] Form submit connect karna backend `POST /api/courses` endpoint ke sath.
-- [ ] *Verification*: Naya course draft create ho aur automatically unique slug generate ho.
+#### [x] Day 6: Step 1 Course Meta Wizard (Creation Form) (COMPLETED ✅)
+- [x] Multi-step Course Creation Wizard UI built at `frontend/src/pages/CourseCreatorPage.jsx` (`/instructor/create`) with 3-stage progress stepper and live Luma catalog card preview.
+- [x] Step 1 Form implemented: Title (120 char limit + live slug preview), Subtitle, Description, Category dropdown, Difficulty level selector (`Beginner`, `Intermediate`, `Advanced`), Language, Free/Paid pricing controls.
+- [x] Dual Thumbnail uploader & URL previewer implemented (URL validation + quick sample covers OR local image file upload under 1 MB with live preview).
+- [x] Backend `models/Course.js` (`language` field + unique slug suffix), `createCourse` strict payload validation, and `GET /api/courses/instructor/:id` ownership-checked route added.
+- [x] Verified with `backend/tests/day6.courseBuilder.test.js` (6/6 tests passed) and frontend production build.
 
 #### [ ] Day 7: Deeply Nested Curriculum Builder UI (Chapter & Lesson Tree)
 - [ ] Dynamic tree editor UI:
