@@ -24,8 +24,12 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate('/');
+      const loggedInUser = await login({ email: email.trim(), password });
+      if (loggedInUser?.role === 'instructor' || loggedInUser?.role === 'admin') {
+        navigate('/instructor');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       const msg =
         err.response?.data?.message ||

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { SparkleIcon, ArrowRightIcon, CheckIcon } from '../components/Icons';
@@ -9,19 +9,12 @@ export default function SignupPage() {
   const { register } = useAuth();
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('student');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    const prefilledEmail = searchParams.get('email');
-    if (prefilledEmail) {
-      setEmail(prefilledEmail);
-    }
-  }, [searchParams]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,13 +32,17 @@ export default function SignupPage() {
 
     setSubmitting(true);
     try {
-      await register({
+      const createdUser = await register({
         name: name.trim(),
         email: email.trim(),
         password,
         role
       });
-      navigate('/');
+      if (createdUser?.role === 'instructor' || createdUser?.role === 'admin') {
+        navigate('/instructor');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       const msg =
         err.response?.data?.message ||

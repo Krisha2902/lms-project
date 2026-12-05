@@ -50,12 +50,12 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 
 ### 🔹 PHASE 2: Curriculum Builder (Instructor Portal)
 
-#### [ ] Day 5: Instructor Portal Shell & Course Listing
-- [ ] Frontend Instructor Portal layout create karna (Sidebar, Navigation, Context Header).
-- [ ] Instructor Course Dashboard UI: Stats cards (Total Courses, Active Students, Revenue).
-- [ ] Author courses table with status badges (`Draft` vs `Published`).
-- [ ] Backend route: `PUT /api/courses/:id/publish` toggle endpoint.
-- [ ] *Verification*: Instructor login karke apne courses ki list dekh sake aur publish/unpublish toggle kar sake.
+#### [x] Day 5: Instructor Portal Shell & Course Listing (COMPLETED ✅)
+- [x] Frontend `ProtectedRoute.jsx` role guard (`instructor`, `admin`) and `InstructorLayout.jsx` shell implemented (Luma forest-green sidebar, workspace navigation, context header & breadcrumbs, mobile drawer).
+- [x] `InstructorDashboardPage.jsx` implemented at `/instructor`: Stats cards (Total Courses, Active Students, Total Revenue), status filter tabs (`All`, `Published`, `Drafts`), search bar, and authored courses table with `Draft`/`Published` badges.
+- [x] Backend `GET /api/courses/instructor/my-courses` enhanced with MongoDB `Enrollment.aggregate` metrics (`activeStudents`, `totalRevenue`, per-course counts).
+- [x] Backend `PUT /api/courses/:id/publish` toggle endpoint implemented with ownership check and atomic `$set` update.
+- [x] Verified with `backend/tests/day5.instructor.test.js` (6/6 tests passed) and navbar/auth redirects wired for instructors.
 
 #### [ ] Day 6: Step 1 Course Meta Wizard (Creation Form)
 - [ ] Multi-step Course Creation Wizard UI.

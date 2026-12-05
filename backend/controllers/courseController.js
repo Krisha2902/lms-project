@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
+const Enrollment = require('../models/Enrollment');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 // Get all published courses (public endpoint, lean & fast for < 200ms SLA)
@@ -72,19 +73,128 @@ const createCourse = async (req, res) => {
     }
 };
 
-// Get all courses authored by the logged-in instructor
+// Get all courses authored by the logged-in instructor with dashboard stats
 const getInstructorCourses = async (req, res) => {
     try {
         const courses = await Course.find({ instructorId: req.user._id })
-            .select('title slug category level price isPublished createdAt chapters')
+            .select('title slug subtitle category level price thumbnailUrl isPublished createdAt updatedAt chapters')
+            .sort({ updatedAt: -1 })
             .lean();
 
+        const courseIds = courses.map((c) => c._id);
+
+        // Aggregate active/completed enrollments per course in a single fast query
+        let enrollmentCountsMap = {};
+        if (courseIds.length > 0) {
+            const counts = await Enrollment.aggregate([
+                {
+                    $match: {
+                        courseId: { $in: courseIds },
+                        status: { $in: ['active', 'completed'] }
+                    }
+                },
+                {
+                    $group: {
+                        _id: '$courseId',
+                        studentCount: { $sum: 1 }
+                    }
+                }
+            ]);
+
+            enrollmentCountsMap = counts.reduce((acc, item) => {
+                acc[item._id.toString()] = item.studentCount;
+                return acc;
+            }, {});
+        }
+
+        let totalStudents = 0;
+        let totalRevenue = 0;
+        let publishedCount = 0;
+
+        const enrichedCourses = courses.map((course) => {
+            const enrolledStudents = enrollmentCountsMap[course._id.toString()] || 0;
+            const totalLessons = (course.chapters || []).reduce(
+                (sum, ch) => sum + (ch.lessons ? ch.lessons.length : 0),
+                0
+            );
+
+            totalStudents += enrolledStudents;
+            totalRevenue += enrolledStudents * (course.price || 0);
+            if (course.isPublished) publishedCount += 1;
+
+            return {
+                ...course,
+                enrolledStudents,
+                chapterCount: course.chapters ? course.chapters.length : 0,
+                lessonCount: totalLessons
+            };
+        });
+
         return sendSuccess(res, 200, 'Instructor courses retrieved successfully', {
-            count: courses.length,
-            courses
+            count: enrichedCourses.length,
+            stats: {
+                totalCourses: enrichedCourses.length,
+                publishedCourses: publishedCount,
+                draftCourses: enrichedCourses.length - publishedCount,
+                activeStudents: totalStudents,
+                totalRevenue
+            },
+            courses: enrichedCourses
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to retrieve instructor courses', error);
+    }
+};
+
+// Toggle publish status of a course (Instructor owner or Admin only)
+const toggleCoursePublish = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return sendError(res, 400, 'Invalid course ID format');
+        }
+
+        const course = await Course.findById(id).select('title instructorId isPublished');
+        if (!course) {
+            return sendError(res, 404, 'Course not found');
+        }
+
+        // Verify course ownership (admins bypass ownership check)
+        if (
+            req.user.role !== 'admin' &&
+            course.instructorId.toString() !== req.user._id.toString()
+        ) {
+            return sendError(
+                res,
+                403,
+                'Access Denied: You can only publish or unpublish your own courses'
+            );
+        }
+
+        const nextStatus =
+            typeof req.body?.isPublished === 'boolean'
+                ? req.body.isPublished
+                : !course.isPublished;
+
+        const updatedCourse = await Course.findByIdAndUpdate(
+            id,
+            { $set: { isPublished: nextStatus } },
+            { new: true }
+        )
+            .select('title slug category level price isPublished updatedAt')
+            .lean();
+
+        return sendSuccess(
+            res,
+            200,
+            nextStatus
+                ? 'Course published successfully'
+                : 'Course moved back to draft',
+            { course: updatedCourse }
+        );
+    } catch (error) {
+        return sendError(res, 500, 'Failed to toggle course publish status', error);
     }
 };
 
@@ -143,5 +253,6 @@ module.exports = {
     getCourseBySlug,
     createCourse,
     getInstructorCourses,
+    toggleCoursePublish,
     getLessonContent
 };
