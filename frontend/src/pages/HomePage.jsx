@@ -165,13 +165,23 @@ export default function HomePage() {
                 >
                   Log out
                 </button>
-                <a
-                  href="#courses"
-                  className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white text-sm font-semibold px-5 py-2.5 rounded-full flex items-center gap-2 shadow-sm transition-all duration-200 transform hover:-translate-y-0.5"
-                >
-                  <span>My courses</span>
-                  <ArrowRightIcon className="w-3.5 h-3.5 text-white" />
-                </a>
+                {user?.role === 'instructor' || user?.role === 'admin' ? (
+                  <Link
+                    to="/instructor"
+                    className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white text-sm font-semibold px-5 py-2.5 rounded-full flex items-center gap-2 shadow-sm transition-all duration-200 transform hover:-translate-y-0.5"
+                  >
+                    <span>Instructor Portal</span>
+                    <ArrowRightIcon className="w-3.5 h-3.5 text-white" />
+                  </Link>
+                ) : (
+                  <a
+                    href="#courses"
+                    className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white text-sm font-semibold px-5 py-2.5 rounded-full flex items-center gap-2 shadow-sm transition-all duration-200 transform hover:-translate-y-0.5"
+                  >
+                    <span>My courses</span>
+                    <ArrowRightIcon className="w-3.5 h-3.5 text-white" />
+                  </a>
+                )}
               </>
             ) : (
               <>
@@ -245,6 +255,16 @@ export default function HomePage() {
                       Signed in as {user.name} ({user.role})
                     </span>
                   </div>
+                  {(user?.role === 'instructor' || user?.role === 'admin') && (
+                    <Link
+                      to="/instructor"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full bg-[#0f2d1e] text-white text-sm font-semibold py-3 rounded-full flex items-center justify-center gap-2"
+                    >
+                      <span>Instructor Portal</span>
+                      <ArrowRightIcon className="w-4 h-4" />
+                    </Link>
+                  )}
                   <button
                     onClick={handleLogout}
                     className="w-full text-center py-2.5 text-sm font-semibold text-red-700 border border-red-200 rounded-full"

@@ -150,6 +150,20 @@
           }
         },
         {
+          "name": "Toggle Course Publish Status (Instructor Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{sampleCourseId}}/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{sampleCourseId}}", "publish"]
+            }
+          }
+        },
+        {
           "name": "Get Protected Lesson Content",
           "request": {
             "method": "GET",
