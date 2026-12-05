@@ -106,6 +106,11 @@ const courseSchema = new mongoose.Schema(
             enum: ['Beginner', 'Intermediate', 'Advanced'],
             default: 'Beginner'
         },
+        language: {
+            type: String,
+            trim: true,
+            default: 'English'
+        },
         price: {
             type: Number,
             default: 0,
@@ -131,15 +136,15 @@ courseSchema.index({ slug: 1 });
 courseSchema.index({ instructorId: 1 });
 courseSchema.index({ isPublished: 1, category: 1 });
 
-// Helper to auto-generate slug from title
+// Helper to auto-generate unique slug from title
 courseSchema.pre('save', function () {
     if (this.isModified('title') || !this.slug) {
         const baseSlug = this.title
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)+/g, '');
-        // Append short timestamp suffix to avoid duplicate collisions
-        this.slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+            .replace(/(^-|-$)+/g, '') || 'course';
+        const randomSuffix = Math.random().toString(36).slice(2, 6);
+        this.slug = `${baseSlug}-${randomSuffix}`;
     }
 });
 

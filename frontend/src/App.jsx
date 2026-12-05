@@ -6,6 +6,7 @@ import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import InstructorDashboardPage from './pages/InstructorDashboardPage';
+import CourseCreatorPage from './pages/CourseCreatorPage';
 import InstructorPlaceholderPage from './pages/InstructorPlaceholderPage';
 
 export default function App() {
@@ -30,13 +31,7 @@ export default function App() {
             path="/instructor/create"
             element={
               <ProtectedRoute allowedRoles={['instructor', 'admin']}>
-                <InstructorPlaceholderPage
-                  title="Course Meta Builder"
-                  subtitle="Multi-step course creation wizard and curriculum authoring."
-                  breadcrumb="Create Course"
-                  dayTag="UPCOMING · DAY 6"
-                  description="The Step 1 Course Meta Wizard (Title, Category, Difficulty, Pricing, Thumbnail preview) and Nested Chapter/Lesson Curriculum Builder will be implemented in Day 6–8."
-                />
+                <CourseCreatorPage />
               </ProtectedRoute>
             }
           />

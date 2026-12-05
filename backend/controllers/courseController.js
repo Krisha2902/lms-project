@@ -49,27 +49,98 @@ const getCourseBySlug = async (req, res) => {
 // Create a new course (Instructor/Admin only - uses verified req.user._id)
 const createCourse = async (req, res) => {
     try {
-        const { title, subtitle, description, category, level, price, thumbnailUrl } = req.body;
-
-        if (!title || !description || !category) {
-            return sendError(res, 400, 'Please provide title, description, and category');
-        }
-
-        const course = await Course.create({
+        const {
             title,
             subtitle,
             description,
             category,
+            level,
+            language,
+            price,
+            thumbnailUrl
+        } = req.body;
+
+        const cleanTitle = typeof title === 'string' ? title.trim() : '';
+        const cleanDesc = typeof description === 'string' ? description.trim() : '';
+        const cleanCategory = typeof category === 'string' ? category.trim() : '';
+
+        if (!cleanTitle || !cleanDesc || !cleanCategory) {
+            return sendError(res, 400, 'Please provide title, description, and category');
+        }
+
+        if (cleanTitle.length < 3) {
+            return sendError(res, 400, 'Course title must be at least 3 characters long');
+        }
+
+        if (cleanDesc.length < 10) {
+            return sendError(res, 400, 'Course description must be at least 10 characters long');
+        }
+
+        const parsedPrice = price === undefined || price === '' ? 0 : Number(price);
+        if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+            return sendError(res, 400, 'Price must be a valid non-negative number');
+        }
+
+        if (level && !['Beginner', 'Intermediate', 'Advanced'].includes(level)) {
+            return sendError(res, 400, 'Level must be Beginner, Intermediate, or Advanced');
+        }
+
+        if (
+            thumbnailUrl &&
+            typeof thumbnailUrl === 'string' &&
+            thumbnailUrl.trim() !== '' &&
+            !/^(https?:\/\/|data:image\/)/i.test(thumbnailUrl.trim())
+        ) {
+            return sendError(res, 400, 'Thumbnail must be a valid http(s) URL or uploaded image');
+        }
+
+        const course = await Course.create({
+            title: cleanTitle,
+            subtitle: typeof subtitle === 'string' ? subtitle.trim() : '',
+            description: cleanDesc,
+            category: cleanCategory,
             level: level || 'Beginner',
-            price: price || 0,
-            thumbnailUrl: thumbnailUrl || '',
+            language: typeof language === 'string' && language.trim() ? language.trim() : 'English',
+            price: parsedPrice,
+            thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl.trim() : '',
             instructorId: req.user._id,
             chapters: []
         });
 
         return sendSuccess(res, 201, 'Course created successfully as draft', { course });
     } catch (error) {
+        if (error.name === 'ValidationError') {
+            const firstMsg = Object.values(error.errors)[0]?.message || 'Course validation failed';
+            return sendError(res, 400, firstMsg, error);
+        }
         return sendError(res, 500, error.message || 'Course creation failed', error);
+    }
+};
+
+// Get single authored course by ID (Instructor owner or Admin only)
+const getInstructorCourseById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return sendError(res, 400, 'Invalid course ID format');
+        }
+
+        const course = await Course.findById(id).lean();
+        if (!course) {
+            return sendError(res, 404, 'Course not found');
+        }
+
+        if (
+            req.user.role !== 'admin' &&
+            course.instructorId.toString() !== req.user._id.toString()
+        ) {
+            return sendError(res, 403, 'Access Denied: You do not own this course');
+        }
+
+        return sendSuccess(res, 200, 'Course retrieved successfully', { course });
+    } catch (error) {
+        return sendError(res, 500, 'Failed to retrieve course', error);
     }
 };
 
@@ -253,6 +324,7 @@ module.exports = {
     getCourseBySlug,
     createCourse,
     getInstructorCourses,
+    getInstructorCourseById,
     toggleCoursePublish,
     getLessonContent
 };
