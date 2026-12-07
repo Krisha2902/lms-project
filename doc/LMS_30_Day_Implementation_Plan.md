@@ -72,15 +72,17 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Integrated into Step 2 & Step 3 of `CourseCreatorPage.jsx`, dedicated route `/instructor/courses/:courseId/curriculum` (`CourseCurriculumPage.jsx`), and `Curriculum` row action in `InstructorDashboardPage.jsx`.
 - [x] Verified with `npx oxlint src` (`0` errors) and `npm run build` (`vite build` passing cleanly).
 
-#### [ ] Day 8: Atomic Backend Mutations for Nested Curriculum
-- [ ] Granular atomic endpoints implement karna (pure document overwrite avoid karne ke liye):
-  - `POST /api/courses/:id/chapters` (using `$push`)
-  - `PUT /api/courses/:id/chapters/:chapterId` (using `$set`)
-  - `DELETE /api/courses/:id/chapters/:chapterId` (using `$pull`)
-  - `POST /api/courses/:id/chapters/:chapterId/lessons` (using `$push`)
-  - `PUT /api/courses/:id/chapters/:chapterId/lessons/:lessonId` (using `$set`)
-  - `DELETE /api/courses/:id/chapters/:chapterId/lessons/:lessonId` (using `$pull`)
-- [ ] *Verification*: Nested lesson update karte waqt doosre lessons ka data corrupt na ho.
+#### [x] Day 8: Atomic Backend Mutations for Nested Curriculum (COMPLETED ✅)
+- [x] Granular atomic endpoints implemented in `backend/controllers/curriculumController.js` & mounted in `routes/courseRoutes.js` (all protected by `protect`, `restrictTo('instructor', 'admin')`, and course ownership verification):
+  - `POST /api/courses/:id/chapters` (`$push`)
+  - `PUT /api/courses/:id/chapters/:chapterId` (`$set` positional `$`)
+  - `DELETE /api/courses/:id/chapters/:chapterId` (`$pull`)
+  - `POST /api/courses/:id/chapters/:chapterId/lessons` (`$push` on `chapters.$.lessons`)
+  - `PUT /api/courses/:id/chapters/:chapterId/lessons/:lessonId` (`$set` with `arrayFilters` preserving all sibling lessons)
+  - `DELETE /api/courses/:id/chapters/:chapterId/lessons/:lessonId` (`$pull` on `chapters.$.lessons`)
+  - `PUT /api/courses/:id/curriculum/reorder` (persists drag-and-drop / arrow reorders)
+- [x] Wired `CurriculumBuilder.jsx` & `CourseCurriculumPage.jsx` to persist every chapter/lesson mutation atomically with live sync telemetry.
+- [x] Verified with `backend/tests/day8.curriculum.test.js` (7/7 tests passed confirming sibling lesson data integrity).
 
 #### [ ] Day 9: Instructor Analytics Overview
 - [ ] Course Analytics UI page:

@@ -8,6 +8,15 @@ const {
     toggleCoursePublish,
     getLessonContent
 } = require('../controllers/courseController');
+const {
+    addChapter,
+    updateChapter,
+    deleteChapter,
+    addLesson,
+    updateLesson,
+    deleteLesson,
+    syncCurriculumOrder
+} = require('../controllers/curriculumController');
 const { protect, restrictTo } = require('../middleware/auth');
 const checkEnrollment = require('../middleware/checkEnrollment');
 
@@ -18,6 +27,15 @@ router.get('/instructor/my-courses', protect, restrictTo('instructor', 'admin'),
 router.get('/instructor/:id', protect, restrictTo('instructor', 'admin'), getInstructorCourseById);
 router.post('/', protect, restrictTo('instructor', 'admin'), createCourse);
 router.put('/:id/publish', protect, restrictTo('instructor', 'admin'), toggleCoursePublish);
+
+// Day 8: Granular Atomic Nested Curriculum Mutation Routes
+router.post('/:id/chapters', protect, restrictTo('instructor', 'admin'), addChapter);
+router.put('/:id/chapters/:chapterId', protect, restrictTo('instructor', 'admin'), updateChapter);
+router.delete('/:id/chapters/:chapterId', protect, restrictTo('instructor', 'admin'), deleteChapter);
+router.post('/:id/chapters/:chapterId/lessons', protect, restrictTo('instructor', 'admin'), addLesson);
+router.put('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('instructor', 'admin'), updateLesson);
+router.delete('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('instructor', 'admin'), deleteLesson);
+router.put('/:id/curriculum/reorder', protect, restrictTo('instructor', 'admin'), syncCurriculumOrder);
 
 // Secure Lesson Asset Delivery (Protected by checkEnrollment Access Gate)
 router.get('/:courseId/lessons/:lessonId/content', checkEnrollment, getLessonContent);

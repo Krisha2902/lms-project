@@ -131,8 +131,11 @@ export default function CourseCurriculumPage() {
         <div className="space-y-4">
           <div className="bg-[#f4faee] border border-[#cde6b7] rounded-2xl px-4 py-3 text-xs text-[#164e33] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span>
-              <strong>Reactive Local Tree Mode (Day 7):</strong> Chapters &amp; lessons auto-save
-              locally as you build. Atomic backend DB sync endpoints will connect in Day 8.
+              <strong>Atomic Database Sync Active:</strong> Every chapter &amp; lesson mutation
+              persists directly via granular MongoDB{' '}
+              <code className="font-mono font-semibold">$push</code> /{' '}
+              <code className="font-mono font-semibold">$set</code> /{' '}
+              <code className="font-mono font-semibold">$pull</code> endpoints.
             </span>
             <span className="font-bold shrink-0">
               {chapters.length} {chapters.length === 1 ? 'Chapter' : 'Chapters'} active
