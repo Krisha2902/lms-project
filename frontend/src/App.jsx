@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import InstructorDashboardPage from './pages/InstructorDashboardPage';
 import CourseCreatorPage from './pages/CourseCreatorPage';
+import CourseCurriculumPage from './pages/CourseCurriculumPage';
 import InstructorPlaceholderPage from './pages/InstructorPlaceholderPage';
 
 export default function App() {
@@ -32,6 +33,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['instructor', 'admin']}>
                 <CourseCreatorPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/instructor/courses/:courseId/curriculum"
+            element={
+              <ProtectedRoute allowedRoles={['instructor', 'admin']}>
+                <CourseCurriculumPage />
               </ProtectedRoute>
             }
           />

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import InstructorLayout from '../components/InstructorLayout';
+import CurriculumBuilder from '../components/CurriculumBuilder';
 import {
   SparkleIcon,
   ArrowRightIcon,
@@ -42,9 +43,11 @@ const SAMPLE_THUMBNAILS = [
 export default function CourseCreatorPage() {
   const navigate = useNavigate();
 
-  // Wizard step state (Step 1 is Meta Creation, Step 2 unlocks after draft creation)
+  // Wizard step state (Step 1 is Meta Creation, Step 2 is Curriculum Builder, Step 3 is Review)
   const [currentStep, setCurrentStep] = useState(1);
   const [createdCourse, setCreatedCourse] = useState(null);
+  const [wizardChapters, setWizardChapters] = useState([]);
+  const [publishing, setPublishing] = useState(false);
 
   // Step 1 Form Fields
   const [title, setTitle] = useState('');
@@ -221,22 +224,58 @@ export default function CourseCreatorPage() {
         </div>
       </div>
 
-      {/* Step 2 Confirmation View (Draft Created!) */}
+      {/* Step 2: Interactive Nested Curriculum Builder */}
       {currentStep === 2 && createdCourse ? (
+        <div className="space-y-6">
+          <div className="bg-white rounded-3xl border border-[#e8efe6] p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#eaf4ec] text-[#164e33] text-[10px] font-bold uppercase tracking-wider">
+                  Draft Created
+                </span>
+                <code className="text-xs font-mono text-gray-500">
+                  /courses/{createdCourse.slug}
+                </code>
+              </div>
+              <h2 className="text-xl font-extrabold text-[#0f2317]">
+                {createdCourse.title} — Curriculum Tree
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCurrentStep(3)}
+                className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-full inline-flex items-center gap-2 shadow-sm cursor-pointer"
+              >
+                <span>Review &amp; Finish</span>
+                <ArrowRightIcon className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <CurriculumBuilder
+            courseId={createdCourse._id}
+            initialChapters={createdCourse.chapters || []}
+            onChaptersChange={setWizardChapters}
+          />
+        </div>
+      ) : currentStep === 3 && createdCourse ? (
+        /* Step 3: Review & Publish Summary */
         <div className="bg-white rounded-3xl border border-[#e8efe6] p-8 sm:p-12 shadow-xs max-w-3xl mx-auto text-center">
           <div className="w-14 h-14 rounded-2xl bg-[#c3f53c] text-[#0f2d1e] flex items-center justify-center mx-auto mb-5 shadow-sm">
             <CheckIcon className="w-7 h-7" />
           </div>
 
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold uppercase tracking-wider mb-3">
-            Draft Created · Ready for Chapters
+            {createdCourse.isPublished ? 'Published Live' : 'Ready to Publish'}
           </span>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0f2317] mb-2">
             {createdCourse.title}
           </h2>
           <p className="text-xs sm:text-sm text-[#55695b] mb-6">
-            Unique Slug Generated:{' '}
+            Unique Slug:{' '}
             <code className="bg-[#f4f7f2] px-2.5 py-1 rounded-lg font-mono text-[#164e33] font-semibold">
               /courses/{createdCourse.slug}
             </code>
@@ -252,42 +291,55 @@ export default function CourseCreatorPage() {
               <span className="font-bold text-[#0f2317]">{createdCourse.level}</span>
             </div>
             <div>
-              <span className="text-gray-400 uppercase font-bold block mb-0.5">Language</span>
-              <span className="font-bold text-[#0f2317]">{createdCourse.language || 'English'}</span>
+              <span className="text-gray-400 uppercase font-bold block mb-0.5">Chapters</span>
+              <span className="font-bold text-[#0f2317]">{wizardChapters.length}</span>
             </div>
             <div>
-              <span className="text-gray-400 uppercase font-bold block mb-0.5">Price</span>
+              <span className="text-gray-400 uppercase font-bold block mb-0.5">Lessons</span>
               <span className="font-bold text-[#0f2317]">
-                {createdCourse.price > 0 ? `$${createdCourse.price}` : 'Free'}
+                {wizardChapters.reduce((sum, ch) => sum + (ch.lessons?.length || 0), 0)}
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
+              type="button"
+              onClick={() => setCurrentStep(2)}
+              className="bg-white hover:bg-[#f4f7f2] border border-[#dce4d9] text-[#0f2317] font-semibold text-sm px-5 py-3 rounded-full cursor-pointer"
+            >
+              ← Back to Curriculum
+            </button>
+            {!createdCourse.isPublished && (
+              <button
+                type="button"
+                disabled={publishing}
+                onClick={async () => {
+                  setPublishing(true);
+                  try {
+                    const res = await api.put(`/courses/${createdCourse._id}/publish`);
+                    const updated = res.data?.data?.course;
+                    if (updated) {
+                      setCreatedCourse((prev) => ({ ...prev, isPublished: updated.isPublished }));
+                    }
+                  } finally {
+                    setPublishing(false);
+                  }
+                }}
+                className="bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] font-bold text-sm px-6 py-3 rounded-full cursor-pointer disabled:opacity-50"
+              >
+                {publishing ? 'Publishing...' : 'Publish Course Now'}
+              </button>
+            )}
+            <button
+              type="button"
               onClick={() => navigate('/instructor')}
               className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white font-semibold text-sm px-6 py-3 rounded-full inline-flex items-center gap-2 shadow-sm cursor-pointer"
             >
-              <span>View in My Courses</span>
+              <span>Go to My Courses</span>
               <ArrowRightIcon className="w-4 h-4" />
             </button>
-            <button
-              onClick={() => {
-                setCurrentStep(1);
-                setCreatedCourse(null);
-                setTitle('');
-                setSubtitle('');
-                setDescription('');
-                setThumbnailUrl('');
-              }}
-              className="bg-white hover:bg-[#f4f7f2] border border-[#dce4d9] text-[#0f2317] font-semibold text-sm px-6 py-3 rounded-full cursor-pointer"
-            >
-              + Create Another Course
-            </button>
           </div>
-          <p className="text-[11px] text-gray-400 mt-5">
-            Next up in Day 7–8: Interactive Nested Chapter &amp; Lesson Tree Builder for this draft.
-          </p>
         </div>
       ) : (
         /* Step 1 Form + Live Card Preview */
