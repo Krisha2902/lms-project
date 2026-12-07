@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import api from '../services/api';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -159,24 +160,30 @@ export default function CurriculumBuilder({
   onChaptersChange
 }) {
   const storageKey = `luma_curriculum_draft_${courseId}`;
+  const isRemoteCourse = Boolean(courseId && courseId !== 'draft');
 
   const [chapters, setChapters] = useState(() => {
     if (initialChapters && initialChapters.length > 0) {
       return reindexChapters(initialChapters);
     }
-    try {
-      const cached = localStorage.getItem(storageKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return reindexChapters(parsed);
+    if (!isRemoteCourse) {
+      try {
+        const cached = localStorage.getItem(storageKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return reindexChapters(parsed);
+          }
         }
+      } catch {
+        // Ignore invalid local draft cache
       }
-    } catch {
-      // Ignore invalid local draft cache
     }
     return [];
   });
+
+  const [syncState, setSyncState] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+  const [syncError, setSyncError] = useState('');
 
   // Track expanded chapter IDs
   const [expandedChapters, setExpandedChapters] = useState(() =>
@@ -235,13 +242,49 @@ export default function CurriculumBuilder({
     setExpandedChapters(next);
   };
 
-  // --- Chapter Operations ---
-  const handleAddChapter = (e) => {
+  // --- Chapter Operations (Atomic Backend Sync when isRemoteCourse) ---
+  const runRemoteMutation = async (requestFn) => {
+    if (!isRemoteCourse) return null;
+    setSyncState('saving');
+    setSyncError('');
+    try {
+      const res = await requestFn();
+      setSyncState('saved');
+      return res;
+    } catch (err) {
+      setSyncState('error');
+      setSyncError(err.response?.data?.message || 'Failed to save change to database.');
+      return null;
+    }
+  };
+
+  const handleAddChapter = async (e) => {
     e.preventDefault();
     setChapterError('');
     const cleanTitle = newChapterTitle.trim();
     if (!cleanTitle) {
       setChapterError('Chapter title cannot be empty.');
+      return;
+    }
+    const cleanSummary = newChapterSummary.trim();
+
+    if (isRemoteCourse) {
+      const res = await runRemoteMutation(() =>
+        api.post(`/courses/${courseId}/chapters`, {
+          title: cleanTitle,
+          summary: cleanSummary
+        })
+      );
+      if (res?.data?.data?.chapters) {
+        const nextChapters = reindexChapters(res.data.data.chapters);
+        const createdId = res.data.data.chapter?.chapterId;
+        setChapters(nextChapters);
+        if (createdId) {
+          setExpandedChapters((prev) => ({ ...prev, [createdId]: true }));
+        }
+        setNewChapterTitle('');
+        setNewChapterSummary('');
+      }
       return;
     }
 
@@ -252,7 +295,7 @@ export default function CurriculumBuilder({
         {
           chapterId: newId,
           title: cleanTitle,
-          summary: newChapterSummary.trim(),
+          summary: cleanSummary,
           lessons: []
         }
       ])
@@ -268,35 +311,65 @@ export default function CurriculumBuilder({
     setEditChapterSummary(ch.summary || '');
   };
 
-  const saveEditChapter = (chapterId) => {
+  const saveEditChapter = async (chapterId) => {
     const clean = editChapterTitle.trim();
     if (!clean) return;
+    const cleanSummary = editChapterSummary.trim();
+
     setChapters((prev) =>
       prev.map((ch) =>
         ch.chapterId === chapterId
-          ? { ...ch, title: clean, summary: editChapterSummary.trim() }
+          ? { ...ch, title: clean, summary: cleanSummary }
           : ch
       )
     );
     setEditingChapterId(null);
+
+    if (isRemoteCourse) {
+      const res = await runRemoteMutation(() =>
+        api.put(`/courses/${courseId}/chapters/${chapterId}`, {
+          title: clean,
+          summary: cleanSummary
+        })
+      );
+      if (res?.data?.data?.chapters) {
+        setChapters(reindexChapters(res.data.data.chapters));
+      }
+    }
   };
 
-  const deleteChapter = (chapterId) => {
+  const deleteChapter = async (chapterId) => {
     setChapters((prev) => reindexChapters(prev.filter((ch) => ch.chapterId !== chapterId)));
     if (lessonEditorTarget?.chapterId === chapterId) {
       setLessonEditorTarget(null);
     }
+
+    if (isRemoteCourse) {
+      const res = await runRemoteMutation(() =>
+        api.delete(`/courses/${courseId}/chapters/${chapterId}`)
+      );
+      if (res?.data?.data?.chapters) {
+        setChapters(reindexChapters(res.data.data.chapters));
+      }
+    }
+  };
+
+  const persistOrder = async (nextChapters) => {
+    if (!isRemoteCourse) return;
+    await runRemoteMutation(() =>
+      api.put(`/courses/${courseId}/curriculum/reorder`, { chapters: nextChapters })
+    );
   };
 
   const moveChapter = (index, direction) => {
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= chapters.length) return;
-    setChapters((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(targetIdx, 0, moved);
-      return reindexChapters(copy);
-    });
+    const copy = [...chapters];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(targetIdx, 0, moved);
+    const next = reindexChapters(copy);
+    setChapters(next);
+    persistOrder(next);
   };
 
   const handleChapterDrop = (dropIdx) => {
@@ -304,13 +377,13 @@ export default function CurriculumBuilder({
       setDraggedChapterIdx(null);
       return;
     }
-    setChapters((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(draggedChapterIdx, 1);
-      copy.splice(dropIdx, 0, moved);
-      return reindexChapters(copy);
-    });
+    const copy = [...chapters];
+    const [moved] = copy.splice(draggedChapterIdx, 1);
+    copy.splice(dropIdx, 0, moved);
+    const next = reindexChapters(copy);
+    setChapters(next);
     setDraggedChapterIdx(null);
+    persistOrder(next);
   };
 
   // --- Lesson Operations ---
@@ -334,7 +407,7 @@ export default function CurriculumBuilder({
     setLessonError('');
   };
 
-  const handleSaveLesson = (e) => {
+  const handleSaveLesson = async (e) => {
     e.preventDefault();
     if (!lessonEditorTarget) return;
     setLessonError('');
@@ -352,6 +425,31 @@ export default function CurriculumBuilder({
     }
 
     const { chapterId, lessonId } = lessonEditorTarget;
+    const payload = {
+      title: cleanTitle,
+      contentType: lessonForm.contentType,
+      videoUrl: lessonForm.contentType === 'video' ? lessonForm.videoUrl.trim() : '',
+      textContent: lessonForm.contentType !== 'video' ? lessonForm.textContent.trim() : '',
+      durationMinutes: parsedDuration,
+      isFreePreview: Boolean(lessonForm.isFreePreview)
+    };
+
+    if (isRemoteCourse) {
+      const res = lessonId
+        ? await runRemoteMutation(() =>
+            api.put(`/courses/${courseId}/chapters/${chapterId}/lessons/${lessonId}`, payload)
+          )
+        : await runRemoteMutation(() =>
+            api.post(`/courses/${courseId}/chapters/${chapterId}/lessons`, payload)
+          );
+
+      if (res?.data?.data?.chapters) {
+        setChapters(reindexChapters(res.data.data.chapters));
+        setLessonEditorTarget(null);
+        setLessonForm(EMPTY_LESSON_FORM);
+      }
+      return;
+    }
 
     setChapters((prev) =>
       reindexChapters(
@@ -360,42 +458,21 @@ export default function CurriculumBuilder({
           const existingLessons = ch.lessons || [];
 
           if (lessonId) {
-            // Update existing lesson
             return {
               ...ch,
               lessons: existingLessons.map((les) =>
-                les.lessonId === lessonId
-                  ? {
-                      ...les,
-                      title: cleanTitle,
-                      contentType: lessonForm.contentType,
-                      videoUrl:
-                        lessonForm.contentType === 'video' ? lessonForm.videoUrl.trim() : '',
-                      textContent:
-                        lessonForm.contentType !== 'video' ? lessonForm.textContent.trim() : '',
-                      durationMinutes: parsedDuration,
-                      isFreePreview: Boolean(lessonForm.isFreePreview)
-                    }
-                  : les
+                les.lessonId === lessonId ? { ...les, ...payload } : les
               )
             };
           }
 
-          // Append new lesson
           return {
             ...ch,
             lessons: [
               ...existingLessons,
               {
                 lessonId: createId('les'),
-                title: cleanTitle,
-                contentType: lessonForm.contentType,
-                videoUrl:
-                  lessonForm.contentType === 'video' ? lessonForm.videoUrl.trim() : '',
-                textContent:
-                  lessonForm.contentType !== 'video' ? lessonForm.textContent.trim() : '',
-                durationMinutes: parsedDuration,
-                isFreePreview: Boolean(lessonForm.isFreePreview)
+                ...payload
               }
             ]
           };
@@ -407,7 +484,7 @@ export default function CurriculumBuilder({
     setLessonForm(EMPTY_LESSON_FORM);
   };
 
-  const deleteLesson = (chapterId, lessonId) => {
+  const deleteLesson = async (chapterId, lessonId) => {
     setChapters((prev) =>
       reindexChapters(
         prev.map((ch) =>
@@ -420,22 +497,31 @@ export default function CurriculumBuilder({
     if (lessonEditorTarget?.lessonId === lessonId) {
       setLessonEditorTarget(null);
     }
+
+    if (isRemoteCourse) {
+      const res = await runRemoteMutation(() =>
+        api.delete(`/courses/${courseId}/chapters/${chapterId}/lessons/${lessonId}`)
+      );
+      if (res?.data?.data?.chapters) {
+        setChapters(reindexChapters(res.data.data.chapters));
+      }
+    }
   };
 
   const moveLesson = (chapterId, index, direction) => {
-    setChapters((prev) =>
-      reindexChapters(
-        prev.map((ch) => {
-          if (ch.chapterId !== chapterId) return ch;
-          const list = [...(ch.lessons || [])];
-          const targetIdx = index + direction;
-          if (targetIdx < 0 || targetIdx >= list.length) return ch;
-          const [moved] = list.splice(index, 1);
-          list.splice(targetIdx, 0, moved);
-          return { ...ch, lessons: list };
-        })
-      )
+    const next = reindexChapters(
+      chapters.map((ch) => {
+        if (ch.chapterId !== chapterId) return ch;
+        const list = [...(ch.lessons || [])];
+        const targetIdx = index + direction;
+        if (targetIdx < 0 || targetIdx >= list.length) return ch;
+        const [moved] = list.splice(index, 1);
+        list.splice(targetIdx, 0, moved);
+        return { ...ch, lessons: list };
+      })
     );
+    setChapters(next);
+    persistOrder(next);
   };
 
   const handleLessonDrop = (chapterId, dropIdx) => {
@@ -443,21 +529,21 @@ export default function CurriculumBuilder({
       setDraggedLesson(null);
       return;
     }
-    setChapters((prev) =>
-      reindexChapters(
-        prev.map((ch) => {
-          if (ch.chapterId !== chapterId) return ch;
-          const list = [...(ch.lessons || [])];
-          const [moved] = list.splice(draggedLesson.index, 1);
-          list.splice(dropIdx, 0, moved);
-          return { ...ch, lessons: list };
-        })
-      )
+    const next = reindexChapters(
+      chapters.map((ch) => {
+        if (ch.chapterId !== chapterId) return ch;
+        const list = [...(ch.lessons || [])];
+        const [moved] = list.splice(draggedLesson.index, 1);
+        list.splice(dropIdx, 0, moved);
+        return { ...ch, lessons: list };
+      })
     );
+    setChapters(next);
     setDraggedLesson(null);
+    persistOrder(next);
   };
 
-  const loadSampleCurriculum = () => {
+  const loadSampleCurriculum = async () => {
     const sample = SAMPLE_CURRICULUM();
     setChapters(sample);
     const expanded = {};
@@ -466,6 +552,9 @@ export default function CurriculumBuilder({
     });
     setExpandedChapters(expanded);
     setLessonEditorTarget(null);
+    if (isRemoteCourse) {
+      await persistOrder(sample);
+    }
   };
 
   const getLessonBadge = (type) => {
@@ -492,9 +581,32 @@ export default function CurriculumBuilder({
 
   return (
     <div className="space-y-6">
+      {syncError && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-700 font-medium">
+          {syncError}
+        </div>
+      )}
+
       {/* Top Curriculum Telemetry & Quick Actions Bar */}
       <div className="bg-white rounded-3xl border border-[#e8efe6] p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+          {isRemoteCourse && syncState !== 'idle' && (
+            <span
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                syncState === 'saving'
+                  ? 'bg-amber-50 text-amber-700'
+                  : syncState === 'error'
+                  ? 'bg-red-50 text-red-700'
+                  : 'bg-[#eaf4ec] text-[#164e33]'
+              }`}
+            >
+              {syncState === 'saving'
+                ? 'Saving atomically...'
+                : syncState === 'error'
+                ? 'Sync error'
+                : '✓ Saved to DB'}
+            </span>
+          )}
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#0f2d1e] text-[#c3f53c] flex items-center justify-center font-extrabold text-sm">
               {totalChapters}
