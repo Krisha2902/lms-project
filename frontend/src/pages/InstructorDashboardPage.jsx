@@ -312,21 +312,29 @@ export default function InstructorDashboardPage() {
                       )}
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <button
-                        onClick={() => handleTogglePublish(course)}
-                        disabled={togglingId === course._id}
-                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
-                          course.isPublished
-                            ? 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
-                            : 'bg-[#0f2d1e] text-white hover:bg-[#1a442e]'
-                        }`}
-                      >
-                        {togglingId === course._id
-                          ? 'Updating...'
-                          : course.isPublished
-                          ? 'Unpublish'
-                          : 'Publish'}
-                      </button>
+                      <div className="inline-flex items-center gap-2 justify-end">
+                        <Link
+                          to={`/instructor/courses/${course._id}/curriculum`}
+                          className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#f4faee] hover:bg-[#e2f3d2] text-[#164e33] border border-[#cde6b7] transition-all"
+                        >
+                          Curriculum
+                        </Link>
+                        <button
+                          onClick={() => handleTogglePublish(course)}
+                          disabled={togglingId === course._id}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                            course.isPublished
+                              ? 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
+                              : 'bg-[#0f2d1e] text-white hover:bg-[#1a442e]'
+                          }`}
+                        >
+                          {togglingId === course._id
+                            ? 'Updating...'
+                            : course.isPublished
+                            ? 'Unpublish'
+                            : 'Publish'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

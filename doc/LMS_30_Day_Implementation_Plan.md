@@ -64,12 +64,13 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Backend `models/Course.js` (`language` field + unique slug suffix), `createCourse` strict payload validation, and `GET /api/courses/instructor/:id` ownership-checked route added.
 - [x] Verified with `backend/tests/day6.courseBuilder.test.js` (6/6 tests passed) and frontend production build.
 
-#### [ ] Day 7: Deeply Nested Curriculum Builder UI (Chapter & Lesson Tree)
-- [ ] Dynamic tree editor UI:
-  - Chapter Accordion list: Add Chapter, inline edit title, delete chapter.
-  - Sub-accordion Lesson list: Add Lesson (Video, Article, Quiz options).
-- [ ] Reordering controls (Move Up / Down ya Drag-and-drop) with reactive local state.
-- [ ] *Verification*: Complex 3-chapter, 10-lesson curriculum create karke local UI state mein render karna.
+#### [x] Day 7: Deeply Nested Curriculum Builder UI (Chapter & Lesson Tree) (COMPLETED ✅)
+- [x] Reusable `frontend/src/components/CurriculumBuilder.jsx` nested tree editor built:
+  - Chapter Accordion list with Expand/Collapse All, Add Chapter, Inline Title/Summary Edit (`Enter`/`Escape`), Delete Chapter, and Move Up/Down + Drag-and-Drop reordering.
+  - Sub-accordion Lesson list with Video, Article, and Quiz content types, duration, Free Preview toggle, Edit/Delete, and Move Up/Down + Drag-and-Drop reordering.
+  - One-click **3-Chapter, 10-Lesson Sample Template** generator + live chapter/lesson/duration telemetry bar and local draft persistence.
+- [x] Integrated into Step 2 & Step 3 of `CourseCreatorPage.jsx`, dedicated route `/instructor/courses/:courseId/curriculum` (`CourseCurriculumPage.jsx`), and `Curriculum` row action in `InstructorDashboardPage.jsx`.
+- [x] Verified with `npx oxlint src` (`0` errors) and `npm run build` (`vite build` passing cleanly).
 
 #### [ ] Day 8: Atomic Backend Mutations for Nested Curriculum
 - [ ] Granular atomic endpoints implement karna (pure document overwrite avoid karne ke liye):
