@@ -66,7 +66,8 @@ Course.findById = (id) => ({
                   _id: COURSE_ID,
                   title: 'Product Strategy & Growth',
                   instructorId: INSTRUCTOR_ID,
-                  isPublished: coursePublishedState
+                  isPublished: coursePublishedState,
+                  chapters: [{ chapterId: 'c1', lessons: [{ lessonId: 'l1' }, { lessonId: 'l2' }] }]
               }
             : null
 });

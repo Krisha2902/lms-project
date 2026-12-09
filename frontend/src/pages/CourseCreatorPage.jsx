@@ -48,6 +48,7 @@ export default function CourseCreatorPage() {
   const [createdCourse, setCreatedCourse] = useState(null);
   const [wizardChapters, setWizardChapters] = useState([]);
   const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
 
   // Step 1 Form Fields
   const [title, setTitle] = useState('');
@@ -302,10 +303,19 @@ export default function CourseCreatorPage() {
             </div>
           </div>
 
+          {publishError && (
+            <div className="mb-6 rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-700 font-medium text-left">
+              {publishError}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => setCurrentStep(2)}
+              onClick={() => {
+                setPublishError('');
+                setCurrentStep(2);
+              }}
               className="bg-white hover:bg-[#f4f7f2] border border-[#dce4d9] text-[#0f2317] font-semibold text-sm px-5 py-3 rounded-full cursor-pointer"
             >
               ← Back to Curriculum
@@ -316,12 +326,17 @@ export default function CourseCreatorPage() {
                 disabled={publishing}
                 onClick={async () => {
                   setPublishing(true);
+                  setPublishError('');
                   try {
                     const res = await api.put(`/courses/${createdCourse._id}/publish`);
                     const updated = res.data?.data?.course;
                     if (updated) {
                       setCreatedCourse((prev) => ({ ...prev, isPublished: updated.isPublished }));
                     }
+                  } catch (err) {
+                    setPublishError(
+                      err.response?.data?.message || 'Unable to publish course yet.'
+                    );
                   } finally {
                     setPublishing(false);
                   }
