@@ -50,8 +50,28 @@ export default function InstructorDashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchInstructorCourses();
-  }, [fetchInstructorCourses]);
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const res = await api.get('/courses/instructor/my-courses');
+        if (!active) return;
+        const data = res.data?.data || {};
+        setCourses(data.courses || []);
+        if (data.stats) {
+          setStats(data.stats);
+        }
+      } catch (err) {
+        if (!active) return;
+        setError(err.response?.data?.message || 'Failed to load your courses.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadInitial();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleTogglePublish = async (course) => {
     setTogglingId(course._id);

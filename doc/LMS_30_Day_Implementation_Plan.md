@@ -92,10 +92,11 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Analytics aggregation endpoint implemented at `GET /api/analytics/instructor/courses` (`backend/controllers/analyticsController.js` & `routes/analyticsRoutes.js`) using `Enrollment.aggregate` and forward-compatible `Progress` lookup.
 - [x] Verified with `backend/tests/day9.analytics.test.js` (5/5 tests passed confirming dynamic metric reflection on new enrollments).
 
-#### [ ] Day 10: Instructor Portal QA & Hardening
-- [ ] Full-cycle testing: Course create -> Chapters add -> Lessons attach -> Publish.
-- [ ] Form validation rules check (empty chapter/lesson prevent karna).
-- [ ] Git commit milestone tag `v0.2.0-curriculum-builder`.
+#### [x] Day 10: Instructor Portal QA & Hardening (COMPLETED ✅)
+- [x] Full-cycle E2E verification suite added at `backend/tests/day10.phase2.e2e.test.js` (`Course Create` → `Validation Guards` → `Chapter Add` → `Video/Article/Quiz Lessons Attach` → `Publish` → `Dashboard & Analytics Verification`, 8/8 tests passed).
+- [x] Form & API validation hardened: Publish Readiness Guard prevents publishing empty courses (0 chapters/lessons), whitespace chapter/lesson titles rejected on both frontend & backend, and `http(s)://` video URL validation enforced.
+- [x] Frontend lint warnings eliminated (`0` errors, `0` warnings via `oxlint`) and `vite build` verified cleanly.
+- [x] Phase 2 Milestone ready for Git tag `v0.2.0-curriculum-builder`.
 
 ---
 

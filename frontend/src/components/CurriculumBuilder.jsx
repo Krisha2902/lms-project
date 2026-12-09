@@ -312,8 +312,12 @@ export default function CurriculumBuilder({
   };
 
   const saveEditChapter = async (chapterId) => {
+    setChapterError('');
     const clean = editChapterTitle.trim();
-    if (!clean) return;
+    if (!clean) {
+      setChapterError('Chapter title cannot be empty.');
+      return;
+    }
     const cleanSummary = editChapterSummary.trim();
 
     setChapters((prev) =>
@@ -421,6 +425,15 @@ export default function CurriculumBuilder({
     const parsedDuration = Number(lessonForm.durationMinutes);
     if (Number.isNaN(parsedDuration) || parsedDuration < 1) {
       setLessonError('Duration must be at least 1 minute.');
+      return;
+    }
+
+    if (
+      lessonForm.contentType === 'video' &&
+      lessonForm.videoUrl.trim() !== '' &&
+      !/^https?:\/\/.+/i.test(lessonForm.videoUrl.trim())
+    ) {
+      setLessonError('Video URL must start with http:// or https://');
       return;
     }
 

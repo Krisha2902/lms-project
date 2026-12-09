@@ -226,7 +226,7 @@ const toggleCoursePublish = async (req, res) => {
             return sendError(res, 400, 'Invalid course ID format');
         }
 
-        const course = await Course.findById(id).select('title instructorId isPublished');
+        const course = await Course.findById(id).select('title instructorId isPublished chapters');
         if (!course) {
             return sendError(res, 404, 'Course not found');
         }
@@ -247,6 +247,22 @@ const toggleCoursePublish = async (req, res) => {
             typeof req.body?.isPublished === 'boolean'
                 ? req.body.isPublished
                 : !course.isPublished;
+
+        // Publish Readiness Guard: prevent publishing an empty course with 0 lessons
+        if (nextStatus === true) {
+            const chapters = course.chapters || [];
+            const totalLessons = chapters.reduce(
+                (sum, ch) => sum + (ch.lessons ? ch.lessons.length : 0),
+                0
+            );
+            if (chapters.length === 0 || totalLessons === 0) {
+                return sendError(
+                    res,
+                    400,
+                    'Cannot publish an empty course. Add at least 1 chapter and 1 lesson first.'
+                );
+            }
+        }
 
         const updatedCourse = await Course.findByIdAndUpdate(
             id,

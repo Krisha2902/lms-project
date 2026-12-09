@@ -183,6 +183,15 @@ const addLesson = async (req, res) => {
             return sendError(res, 400, 'Duration must be at least 1 minute');
         }
 
+        if (
+            (!contentType || contentType === 'video') &&
+            typeof videoUrl === 'string' &&
+            videoUrl.trim() !== '' &&
+            !/^https?:\/\/.+/i.test(videoUrl.trim())
+        ) {
+            return sendError(res, 400, 'Video URL must start with http:// or https://');
+        }
+
         const { course, error } = await verifyCourseOwnership(id, req.user);
         if (error) {
             return sendError(res, error.status, error.message);
@@ -259,8 +268,11 @@ const updateLesson = async (req, res) => {
             setFields['chapters.$[ch].lessons.$[les].contentType'] = contentType;
         }
         if (videoUrl !== undefined) {
-            setFields['chapters.$[ch].lessons.$[les].videoUrl'] =
-                typeof videoUrl === 'string' ? videoUrl.trim() : '';
+            const cleanVideo = typeof videoUrl === 'string' ? videoUrl.trim() : '';
+            if (cleanVideo !== '' && !/^https?:\/\/.+/i.test(cleanVideo)) {
+                return sendError(res, 400, 'Video URL must start with http:// or https://');
+            }
+            setFields['chapters.$[ch].lessons.$[les].videoUrl'] = cleanVideo;
         }
         if (textContent !== undefined) {
             setFields['chapters.$[ch].lessons.$[les].textContent'] =
@@ -361,14 +373,27 @@ const syncCurriculumOrder = async (req, res) => {
             return sendError(res, error.status, error.message);
         }
 
+        for (const ch of chapters) {
+            if (!ch || typeof ch.title !== 'string' || !ch.title.trim()) {
+                return sendError(res, 400, 'Every chapter must have a non-empty title');
+            }
+            if (Array.isArray(ch.lessons)) {
+                for (const les of ch.lessons) {
+                    if (!les || typeof les.title !== 'string' || !les.title.trim()) {
+                        return sendError(res, 400, 'Every lesson must have a non-empty title');
+                    }
+                }
+            }
+        }
+
         const normalized = chapters.map((ch, cIdx) => ({
             chapterId: ch.chapterId || createSubId('ch'),
-            title: String(ch.title || 'Untitled Chapter').trim(),
+            title: ch.title.trim(),
             order: cIdx + 1,
             summary: typeof ch.summary === 'string' ? ch.summary.trim() : '',
             lessons: (Array.isArray(ch.lessons) ? ch.lessons : []).map((les, lIdx) => ({
                 lessonId: les.lessonId || createSubId('les'),
-                title: String(les.title || 'Untitled Lesson').trim(),
+                title: les.title.trim(),
                 order: lIdx + 1,
                 contentType: ['video', 'article', 'quiz'].includes(les.contentType)
                     ? les.contentType
