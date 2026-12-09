@@ -84,13 +84,13 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Wired `CurriculumBuilder.jsx` & `CourseCurriculumPage.jsx` to persist every chapter/lesson mutation atomically with live sync telemetry.
 - [x] Verified with `backend/tests/day8.curriculum.test.js` (7/7 tests passed confirming sibling lesson data integrity).
 
-#### [ ] Day 9: Instructor Analytics Overview
-- [ ] Course Analytics UI page:
-  - Per-course enrolled student count.
-  - Lesson completion breakdown.
-  - Visual completion distribution chart.
-- [ ] Analytics aggregation endpoint: `GET /api/analytics/instructor/courses`.
-- [ ] *Verification*: Enrollments hone par analytics numbers dynamically reflect karein.
+#### [x] Day 9: Instructor Analytics Overview (COMPLETED ✅)
+- [x] Course Analytics UI built at `frontend/src/pages/InstructorAnalyticsPage.jsx` (`/instructor/analytics`):
+  - Top KPI row (Total Enrollments, Active/Completed Learners, Average Completion Rate, Gross Revenue).
+  - Visual Completion Distribution Chart (`Not Started 0%`, `In Progress 1–49%`, `Near Finish 50–99%`, `Completed 100%`) with stacked progress bar & bucket bars.
+  - Per-course enrollment reach bars and interactive Lesson Completion Breakdown table.
+- [x] Analytics aggregation endpoint implemented at `GET /api/analytics/instructor/courses` (`backend/controllers/analyticsController.js` & `routes/analyticsRoutes.js`) using `Enrollment.aggregate` and forward-compatible `Progress` lookup.
+- [x] Verified with `backend/tests/day9.analytics.test.js` (5/5 tests passed confirming dynamic metric reflection on new enrollments).
 
 #### [ ] Day 10: Instructor Portal QA & Hardening
 - [ ] Full-cycle testing: Course create -> Chapters add -> Lessons attach -> Publish.

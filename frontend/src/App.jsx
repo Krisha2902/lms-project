@@ -8,7 +8,7 @@ import SignupPage from './pages/SignupPage';
 import InstructorDashboardPage from './pages/InstructorDashboardPage';
 import CourseCreatorPage from './pages/CourseCreatorPage';
 import CourseCurriculumPage from './pages/CourseCurriculumPage';
-import InstructorPlaceholderPage from './pages/InstructorPlaceholderPage';
+import InstructorAnalyticsPage from './pages/InstructorAnalyticsPage';
 
 export default function App() {
   return (
@@ -48,13 +48,7 @@ export default function App() {
             path="/instructor/analytics"
             element={
               <ProtectedRoute allowedRoles={['instructor', 'admin']}>
-                <InstructorPlaceholderPage
-                  title="Instructor Analytics"
-                  subtitle="Track student enrollment growth and module completion rates."
-                  breadcrumb="Analytics"
-                  dayTag="UPCOMING · DAY 9"
-                  description="Per-course enrollment breakdowns, lesson completion rates, and drop-off distribution charts will be implemented in Day 9."
-                />
+                <InstructorAnalyticsPage />
               </ProtectedRoute>
             }
           />

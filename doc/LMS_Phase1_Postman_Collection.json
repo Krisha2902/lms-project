@@ -239,6 +239,25 @@
           }
         }
       ]
+    },
+    {
+      "name": "Analytics API",
+      "item": [
+        {
+          "name": "Get Instructor Course Analytics",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/analytics/instructor/courses",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "analytics", "instructor", "courses"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
