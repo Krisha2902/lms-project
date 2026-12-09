@@ -50,8 +50,7 @@ export default function InstructorLayout({
       label: 'Analytics',
       to: '/instructor/analytics',
       icon: TrendingUpIcon,
-      active: location.pathname.startsWith('/instructor/analytics'),
-      badge: 'Day 9'
+      active: location.pathname.startsWith('/instructor/analytics')
     }
   ];
 
