@@ -102,13 +102,14 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 
 ### 🔹 PHASE 3: Student Learning Environment & Linear Progression
 
-#### [ ] Day 11: Student Dashboard & Classroom Shell
-- [ ] Student Learning Hub: "My Enrolled Courses", "Recently Accessed", with progress bar previews.
-- [ ] Distraction-free Classroom Shell:
-  - Collapsible curriculum drawer (Left/Right) showing Chapters & Lessons with status badges (Lock, Completed checkmark, Active play icon).
-  - Header: Course Title, Total Progress Bar, Exit to Dashboard button.
-  - Center: Dynamic Content Viewport.
-- [ ] *Verification*: Responsive classroom layout mobile aur desktop dono par test karna.
+#### [x] Day 11: Student Dashboard & Classroom Shell (COMPLETED ✅)
+- [x] Student Learning Hub built at `frontend/src/pages/StudentDashboardPage.jsx` (`/dashboard`): "Recently Accessed" spotlight card, KPI stats, "My Enrolled Courses" with progress bar previews, and "Explore Published Courses" catalog with 1-click enrollment.
+- [x] Distraction-Free Classroom Shell built at `frontend/src/pages/ClassroomPage.jsx` (`/learn/:courseId`):
+  - Collapsible curriculum drawer (desktop toggle + mobile slide-over drawer) displaying Chapters and Lessons with status badges (Completed checkmark ✅, Active play ▶, Locked 🔒).
+  - Classroom Header with `← Exit`, Course Title, and live Total Progress Bar (`X% · Y/Z lessons`).
+  - Dynamic Content Viewport supporting video, article, and quiz stages with `Previous` / `Next` lesson stepper.
+- [x] Backend `GET /api/enrollments/my-courses` enriched with lesson/duration/progress metrics and `GET /api/enrollments/classroom/:courseId` added with enrollment gate & `lastAccessedAt` tracking.
+- [x] Verified with `backend/tests/day11.classroom.test.js` (4/4 tests passed), `oxlint` (`0` errors, `0` warnings), and `vite build`.
 
 #### [ ] Day 12: Content Consumption Players (Video & Rich Text)
 - [ ] Video Player Viewport:

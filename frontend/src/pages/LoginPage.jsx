@@ -28,7 +28,7 @@ export default function LoginPage() {
       if (loggedInUser?.role === 'instructor' || loggedInUser?.role === 'admin') {
         navigate('/instructor');
       } else {
-        navigate('/');
+        navigate('/dashboard');
       }
     } catch (err) {
       const msg =

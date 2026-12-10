@@ -41,7 +41,7 @@ export default function SignupPage() {
       if (createdUser?.role === 'instructor' || createdUser?.role === 'admin') {
         navigate('/instructor');
       } else {
-        navigate('/');
+        navigate('/dashboard');
       }
     } catch (err) {
       const msg =

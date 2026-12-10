@@ -174,13 +174,13 @@ export default function HomePage() {
                     <ArrowRightIcon className="w-3.5 h-3.5 text-white" />
                   </Link>
                 ) : (
-                  <a
-                    href="#courses"
+                  <Link
+                    to="/dashboard"
                     className="bg-[#0f2d1e] hover:bg-[#1a442e] text-white text-sm font-semibold px-5 py-2.5 rounded-full flex items-center gap-2 shadow-sm transition-all duration-200 transform hover:-translate-y-0.5"
                   >
                     <span>My courses</span>
                     <ArrowRightIcon className="w-3.5 h-3.5 text-white" />
-                  </a>
+                  </Link>
                 )}
               </>
             ) : (
@@ -255,13 +255,22 @@ export default function HomePage() {
                       Signed in as {user.name} ({user.role})
                     </span>
                   </div>
-                  {(user?.role === 'instructor' || user?.role === 'admin') && (
+                  {user?.role === 'instructor' || user?.role === 'admin' ? (
                     <Link
                       to="/instructor"
                       onClick={() => setMobileMenuOpen(false)}
                       className="w-full bg-[#0f2d1e] text-white text-sm font-semibold py-3 rounded-full flex items-center justify-center gap-2"
                     >
                       <span>Instructor Portal</span>
+                      <ArrowRightIcon className="w-4 h-4" />
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full bg-[#0f2d1e] text-white text-sm font-semibold py-3 rounded-full flex items-center justify-center gap-2"
+                    >
+                      <span>My Learning Hub</span>
                       <ArrowRightIcon className="w-4 h-4" />
                     </Link>
                   )}

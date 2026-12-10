@@ -69,14 +69,84 @@ const getMyEnrolledCourses = async (req, res) => {
         })
             .populate({
                 path: 'courseId',
-                select: 'title slug subtitle category level thumbnailUrl price chapters.title'
+                select: 'title slug subtitle category level thumbnailUrl price instructorId chapters.chapterId chapters.title chapters.lessons.lessonId chapters.lessons.title chapters.lessons.durationMinutes'
             })
             .sort({ lastAccessedAt: -1 })
             .lean();
 
+        const ProgressModel = mongoose.models.Progress;
+        let progressMap = {};
+
+        if (ProgressModel && enrollments.length > 0) {
+            const courseIds = enrollments
+                .map((e) => e.courseId?._id)
+                .filter(Boolean);
+            const records = await ProgressModel.find({
+                studentId,
+                courseId: { $in: courseIds }
+            })
+                .select('courseId percentage completedLessons currentLessonId isCompleted')
+                .lean();
+
+            progressMap = records.reduce((acc, rec) => {
+                acc[rec.courseId.toString()] = rec;
+                return acc;
+            }, {});
+        }
+
+        const enrichedEnrollments = enrollments
+            .filter((e) => e.courseId)
+            .map((enrollment) => {
+                const course = enrollment.courseId;
+                const chapters = course.chapters || [];
+                const totalLessons = chapters.reduce(
+                    (sum, ch) => sum + (ch.lessons ? ch.lessons.length : 0),
+                    0
+                );
+                const totalDurationMinutes = chapters.reduce(
+                    (sum, ch) =>
+                        sum +
+                        (ch.lessons || []).reduce(
+                            (lSum, les) => lSum + (Number(les.durationMinutes) || 0),
+                            0
+                        ),
+                    0
+                );
+
+                const prog = progressMap[course._id.toString()];
+                const progressPercentage = prog
+                    ? Math.round(prog.percentage || 0)
+                    : enrollment.status === 'completed'
+                    ? 100
+                    : 0;
+
+                return {
+                    ...enrollment,
+                    courseId: {
+                        _id: course._id,
+                        title: course.title,
+                        slug: course.slug,
+                        subtitle: course.subtitle,
+                        category: course.category,
+                        level: course.level,
+                        thumbnailUrl: course.thumbnailUrl,
+                        price: course.price,
+                        chapterCount: chapters.length,
+                        lessonCount: totalLessons,
+                        totalDurationMinutes
+                    },
+                    progress: {
+                        percentage: progressPercentage,
+                        completedCount: prog?.completedLessons?.length || 0,
+                        currentLessonId: prog?.currentLessonId || null,
+                        isCompleted: Boolean(prog?.isCompleted || enrollment.status === 'completed')
+                    }
+                };
+            });
+
         return sendSuccess(res, 200, 'Enrolled courses retrieved successfully', {
-            count: enrollments.length,
-            enrollments
+            count: enrichedEnrollments.length,
+            enrollments: enrichedEnrollments
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to fetch enrolled courses', error);
@@ -111,8 +181,113 @@ const checkEnrollmentStatus = async (req, res) => {
     }
 };
 
+// Get classroom syllabus & initial state for an enrolled student (or course instructor/admin)
+const getClassroomCourse = async (req, res) => {
+    try {
+        const { courseId } = req.params;
+        const userId = req.user._id;
+
+        if (!mongoose.Types.ObjectId.isValid(courseId)) {
+            return sendError(res, 400, 'Invalid course ID format');
+        }
+
+        const course = await Course.findById(courseId)
+            .select('title slug subtitle category level instructorId isPublished chapters')
+            .lean();
+
+        if (!course) {
+            return sendError(res, 404, 'Course not found');
+        }
+
+        const isOwnerOrAdmin =
+            req.user.role === 'admin' ||
+            (course.instructorId && course.instructorId.toString() === userId.toString());
+
+        let enrollment = null;
+        if (!isOwnerOrAdmin) {
+            enrollment = await Enrollment.findOneAndUpdate(
+                {
+                    studentId: userId,
+                    courseId,
+                    status: { $in: ['active', 'completed'] }
+                },
+                { $set: { lastAccessedAt: new Date() } },
+                { new: true }
+            )
+                .select('status enrolledAt lastAccessedAt')
+                .lean();
+
+            if (!enrollment) {
+                return sendError(
+                    res,
+                    403,
+                    'Access Denied: You must enroll in this course to open the classroom'
+                );
+            }
+        }
+
+        // Load Progress if Day 14 Progress model is registered
+        const ProgressModel = mongoose.models.Progress;
+        let progressData = {
+            completedLessonIds: [],
+            currentLessonId: null,
+            percentage: enrollment?.status === 'completed' ? 100 : 0,
+            isCompleted: enrollment?.status === 'completed'
+        };
+
+        if (ProgressModel) {
+            const prog = await ProgressModel.findOne({ studentId: userId, courseId })
+                .select('completedLessons currentLessonId percentage isCompleted')
+                .lean();
+            if (prog) {
+                progressData = {
+                    completedLessonIds: (prog.completedLessons || []).map(
+                        (item) => item.lessonId || item
+                    ),
+                    currentLessonId: prog.currentLessonId || null,
+                    percentage: Math.round(prog.percentage || 0),
+                    isCompleted: Boolean(prog.isCompleted)
+                };
+            }
+        }
+
+        // Strip raw lesson assets from syllabus payload (delivered via gated lesson content route)
+        const sanitizedChapters = (course.chapters || []).map((ch) => ({
+            chapterId: ch.chapterId,
+            title: ch.title,
+            order: ch.order,
+            summary: ch.summary,
+            lessons: (ch.lessons || []).map((les) => ({
+                lessonId: les.lessonId,
+                title: les.title,
+                order: les.order,
+                contentType: les.contentType || 'video',
+                durationMinutes: les.durationMinutes || 10,
+                isFreePreview: Boolean(les.isFreePreview)
+            }))
+        }));
+
+        return sendSuccess(res, 200, 'Classroom loaded successfully', {
+            course: {
+                _id: course._id,
+                title: course.title,
+                slug: course.slug,
+                subtitle: course.subtitle,
+                category: course.category,
+                level: course.level,
+                chapters: sanitizedChapters
+            },
+            enrollment,
+            progress: progressData
+        });
+    } catch (error) {
+        return sendError(res, 500, 'Failed to load classroom environment', error);
+    }
+};
+
 module.exports = {
     enrollInCourse,
     getMyEnrolledCourses,
-    checkEnrollmentStatus
+    checkEnrollmentStatus,
+    getClassroomCourse
 };
