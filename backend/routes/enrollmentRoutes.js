@@ -2,7 +2,8 @@ const express = require('express');
 const {
     enrollInCourse,
     getMyEnrolledCourses,
-    checkEnrollmentStatus
+    checkEnrollmentStatus,
+    getClassroomCourse
 } = require('../controllers/enrollmentController');
 const { protect } = require('../middleware/auth');
 
@@ -16,6 +17,9 @@ router.post('/enroll/:courseId', enrollInCourse);
 
 // Get student's enrolled courses list (< 200ms)
 router.get('/my-courses', getMyEnrolledCourses);
+
+// Get classroom syllabus and progress state for an enrolled course
+router.get('/classroom/:courseId', getClassroomCourse);
 
 // Check enrollment status for a specific course
 router.get('/check/:courseId', checkEnrollmentStatus);

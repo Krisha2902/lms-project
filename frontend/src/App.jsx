@@ -9,6 +9,8 @@ import InstructorDashboardPage from './pages/InstructorDashboardPage';
 import CourseCreatorPage from './pages/CourseCreatorPage';
 import CourseCurriculumPage from './pages/CourseCurriculumPage';
 import InstructorAnalyticsPage from './pages/InstructorAnalyticsPage';
+import StudentDashboardPage from './pages/StudentDashboardPage';
+import ClassroomPage from './pages/ClassroomPage';
 
 export default function App() {
   return (
@@ -18,6 +20,24 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+
+          {/* Protected Student Learning Environment Routes */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+                <StudentDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/learn/:courseId"
+            element={
+              <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+                <ClassroomPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Protected Instructor Portal Routes */}
           <Route

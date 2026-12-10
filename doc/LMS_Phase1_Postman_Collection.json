@@ -225,6 +225,20 @@
           }
         },
         {
+          "name": "Open Student Classroom Course",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/enrollments/classroom/{{sampleCourseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "enrollments", "classroom", "{{sampleCourseId}}"]
+            }
+          }
+        },
+        {
           "name": "Check Enrollment Status",
           "request": {
             "method": "GET",
