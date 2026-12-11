@@ -2,6 +2,13 @@ const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
+const {
+    isEmbedVideoUrl,
+    toEmbedUrl,
+    signLessonAssetToken,
+    verifyLessonAssetToken,
+    redactCourseAssets
+} = require('../utils/assetSigner');
 
 // Get all published courses (public endpoint, lean & fast for < 200ms SLA)
 const getAllPublishedCourses = async (req, res) => {
@@ -40,7 +47,10 @@ const getCourseBySlug = async (req, res) => {
             return sendError(res, 404, 'Course not found');
         }
 
-        return sendSuccess(res, 200, 'Course details retrieved successfully', { course });
+        // Redact locked lesson assets (videoUrl & textContent) for public/non-enrolled responses
+        const safeCourse = redactCourseAssets(course);
+
+        return sendSuccess(res, 200, 'Course details retrieved successfully', { course: safeCourse });
     } catch (error) {
         return sendError(res, 500, 'Failed to retrieve course', error);
     }
@@ -315,6 +325,31 @@ const getLessonContent = async (req, res) => {
             return sendError(res, 404, 'Lesson not found in this course');
         }
 
+        const accessGrantedVia = req.isFreePreview ? 'free_preview' : 'active_enrollment';
+        let playback = null;
+
+        if (targetLesson.contentType === 'video') {
+            const rawVideoUrl = targetLesson.videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4';
+            const isEmbed = isEmbedVideoUrl(rawVideoUrl);
+            const { signedToken, expiresAt, ttlSeconds } = signLessonAssetToken({
+                courseId,
+                lessonId,
+                userId: req.user?._id || null,
+                accessType: accessGrantedVia
+            });
+
+            playback = {
+                streamUrl: `/api/courses/${courseId}/lessons/${lessonId}/stream?token=${encodeURIComponent(signedToken)}`,
+                signedToken,
+                expiresAt,
+                ttlSeconds,
+                isEmbed,
+                tokenType: 'HMAC-JWT-15M'
+            };
+        }
+
+        res.setHeader('Cache-Control', 'no-store, private');
+
         return sendSuccess(res, 200, 'Lesson content accessed securely', {
             courseId,
             courseTitle: course.title,
@@ -323,15 +358,77 @@ const getLessonContent = async (req, res) => {
                 lessonId: targetLesson.lessonId,
                 title: targetLesson.title,
                 contentType: targetLesson.contentType,
-                videoUrl: targetLesson.videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4',
+                // Raw storage/provider URL is never exposed directly; clients consume playback.streamUrl
+                videoUrl: null,
                 textContent: targetLesson.textContent,
                 durationMinutes: targetLesson.durationMinutes,
-                isFreePreview: targetLesson.isFreePreview
+                isFreePreview: targetLesson.isFreePreview,
+                assetProtected: true,
+                playback
             },
-            accessGrantedVia: req.isFreePreview ? 'free_preview' : 'active_enrollment'
+            accessGrantedVia
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to fetch lesson content', error);
+    }
+};
+
+// Resolve or stream a lesson video via a short-lived signed token
+const streamLessonAsset = async (req, res) => {
+    try {
+        const { courseId, lessonId } = req.params;
+        const { token, resolve } = req.query;
+
+        if (!mongoose.Types.ObjectId.isValid(courseId)) {
+            return sendError(res, 400, 'Invalid course ID format');
+        }
+
+        if (!token || typeof token !== 'string') {
+            return sendError(res, 401, 'Missing signed asset stream token');
+        }
+
+        let decoded;
+        try {
+            decoded = verifyLessonAssetToken(token, courseId, lessonId);
+        } catch (tokenError) {
+            return sendError(res, tokenError.statusCode || 401, tokenError.message);
+        }
+
+        const course = await Course.findById(courseId).select('chapters').lean();
+        if (!course) {
+            return sendError(res, 404, 'Course not found');
+        }
+
+        let targetLesson = null;
+        for (const chapter of course.chapters || []) {
+            const found = (chapter.lessons || []).find((l) => l.lessonId === lessonId);
+            if (found) {
+                targetLesson = found;
+                break;
+            }
+        }
+
+        if (!targetLesson) {
+            return sendError(res, 404, 'Lesson not found in this course');
+        }
+
+        const rawVideoUrl = targetLesson.videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4';
+        const isEmbed = isEmbedVideoUrl(rawVideoUrl);
+        const resolvedTarget = isEmbed ? toEmbedUrl(rawVideoUrl) : rawVideoUrl;
+
+        res.setHeader('Cache-Control', 'no-store, private');
+
+        if (resolve === '1') {
+            return sendSuccess(res, 200, 'Signed stream source resolved', {
+                streamSource: resolvedTarget,
+                isEmbed,
+                expiresAt: decoded.exp ? new Date(decoded.exp * 1000).toISOString() : null
+            });
+        }
+
+        return res.redirect(302, resolvedTarget);
+    } catch (error) {
+        return sendError(res, 500, 'Failed to stream lesson asset', error);
     }
 };
 
@@ -342,5 +439,6 @@ module.exports = {
     getInstructorCourses,
     getInstructorCourseById,
     toggleCoursePublish,
-    getLessonContent
+    getLessonContent,
+    streamLessonAsset
 };

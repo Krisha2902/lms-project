@@ -6,7 +6,8 @@ const {
     getInstructorCourses,
     getInstructorCourseById,
     toggleCoursePublish,
-    getLessonContent
+    getLessonContent,
+    streamLessonAsset
 } = require('../controllers/courseController');
 const {
     addChapter,
@@ -37,8 +38,9 @@ router.put('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('in
 router.delete('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('instructor', 'admin'), deleteLesson);
 router.put('/:id/curriculum/reorder', protect, restrictTo('instructor', 'admin'), syncCurriculumOrder);
 
-// Secure Lesson Asset Delivery (Protected by checkEnrollment Access Gate)
+// Secure Lesson Asset Delivery (Protected by checkEnrollment Access Gate & Signed Stream Tokens)
 router.get('/:courseId/lessons/:lessonId/content', checkEnrollment, getLessonContent);
+router.get('/:courseId/lessons/:lessonId/stream', streamLessonAsset);
 
 // Public course browsing routes
 router.get('/', getAllPublishedCourses);
