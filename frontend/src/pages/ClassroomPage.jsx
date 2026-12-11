@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
+import VideoPlayerViewport from '../components/VideoPlayerViewport';
+import ArticleReaderViewport from '../components/ArticleReaderViewport';
 import {
   SparkleIcon,
   PlayIcon,
@@ -32,7 +34,16 @@ export default function ClassroomPage() {
 
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [theaterMode, setTheaterMode] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState({});
+
+  const handleToggleTheater = () => {
+    setTheaterMode((prev) => {
+      const next = !prev;
+      setDrawerOpen(!next);
+      return next;
+    });
+  };
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -438,7 +449,7 @@ export default function ClassroomPage() {
 
         {/* Center Dynamic Content Viewport */}
         <main className="flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10">
-          <div className="max-w-4xl mx-auto space-y-6">
+          <div className={`${theaterMode ? 'max-w-6xl' : 'max-w-4xl'} mx-auto space-y-6 transition-all duration-300`}>
             {!activeLessonMeta ? (
               <div className="bg-white rounded-3xl border border-[#e8efe6] p-12 text-center">
                 <h2 className="text-xl font-bold text-[#0f2317] mb-2">
@@ -482,37 +493,20 @@ export default function ClassroomPage() {
                       </div>
                     </div>
                   ) : activeLessonMeta.contentType === 'video' ? (
-                    <div className="bg-[#0c251b] aspect-video flex items-center justify-center relative">
-                      {activeLessonContent?.lesson?.videoUrl ? (
-                        <video
-                          key={activeLessonContent.lesson.videoUrl}
-                          src={activeLessonContent.lesson.videoUrl}
-                          controls
-                          className="w-full h-full object-contain bg-black"
-                        />
-                      ) : (
-                        <div className="text-center p-8 text-white">
-                          <div className="w-14 h-14 rounded-full bg-[#c3f53c] text-[#0f2d1e] flex items-center justify-center mx-auto mb-3">
-                            <PlayIcon className="w-6 h-6 fill-current ml-1" />
-                          </div>
-                          <p className="text-sm font-bold">Video Lesson Viewport Ready</p>
-                          <p className="text-xs text-emerald-200/80 mt-1">
-                            Custom player controls (0.75x–2x speed, theater mode, seek) arrive in
-                            Day 12.
-                          </p>
-                        </div>
-                      )}
-                    </div>
+                    <VideoPlayerViewport
+                      key={activeLessonId}
+                      videoUrl={activeLessonContent?.lesson?.videoUrl || ''}
+                      title={activeLessonMeta.title}
+                      theaterMode={theaterMode}
+                      onToggleTheater={handleToggleTheater}
+                    />
                   ) : activeLessonMeta.contentType === 'article' ? (
-                    <div className="p-6 sm:p-10 prose max-w-none">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#164e33] bg-[#eaf4ec] px-2.5 py-1 rounded-full">
-                        Reading Material
-                      </span>
-                      <div className="mt-4 text-sm sm:text-base text-[#2d4737] leading-relaxed whitespace-pre-line">
-                        {activeLessonContent?.lesson?.textContent ||
-                          'Detailed rich-text lesson content will render here.'}
-                      </div>
-                    </div>
+                    <ArticleReaderViewport
+                      key={activeLessonId}
+                      title={activeLessonMeta.title}
+                      content={activeLessonContent?.lesson?.textContent || ''}
+                      durationMinutes={activeLessonMeta.durationMinutes}
+                    />
                   ) : (
                     <div className="p-8 sm:p-12 text-center bg-[#f9fcf6]">
                       <div className="w-12 h-12 rounded-2xl bg-[#ede9fe] text-[#7c3aed] flex items-center justify-center mx-auto mb-4">

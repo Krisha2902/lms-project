@@ -111,14 +111,14 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Backend `GET /api/enrollments/my-courses` enriched with lesson/duration/progress metrics and `GET /api/enrollments/classroom/:courseId` added with enrollment gate & `lastAccessedAt` tracking.
 - [x] Verified with `backend/tests/day11.classroom.test.js` (4/4 tests passed), `oxlint` (`0` errors, `0` warnings), and `vite build`.
 
-#### [ ] Day 12: Content Consumption Players (Video & Rich Text)
-- [ ] Video Player Viewport:
-  - Custom video controls (speed: 0.75x to 2x, theater mode, 10s forward/rewind).
-  - Mock video URL / responsive iframe embed support.
-- [ ] Article/Text Viewport:
-  - Clean typography markdown reader for text lessons.
-  - Estimated reading time indicator.
-- [ ] *Verification*: Video aur text dono types ke content seamlessly switch hokar play/render hon.
+#### [x] Day 12: Content Consumption Players (Video & Rich Text) (COMPLETED ✅)
+- [x] `frontend/src/components/VideoPlayerViewport.jsx` implemented:
+  - Custom HTML5 video controls: Play/Pause, 10s Rewind/Forward skip buttons, interactive progress seek bar, Mute/Unmute, Fullscreen, Theater Mode toggle, and playback speed selector (`0.75x`, `1x`, `1.25x`, `1.5x`, `2x`).
+  - Automatic responsive `<iframe>` embed support for YouTube and Vimeo links alongside direct/mock MP4 video streams.
+- [x] `frontend/src/components/ArticleReaderViewport.jsx` implemented:
+  - Clean typography markdown reader safely rendering headings (`#`/`##`/`###`), bold/italic/inline code, fenced code blocks, blockquotes, and ordered/unordered lists.
+  - Automatic Estimated Reading Time (`min read`) & word count indicator + font-size switcher (`A-`, `A`, `A+`).
+- [x] Integrated into `ClassroomPage.jsx` with Theater Mode drawer auto-collapse and seamless switching between Video, Article, and Quiz lessons.
 
 #### [ ] Day 13: Secure Asset Delivery Engine
 - [ ] Content gating endpoint: `GET /api/courses/:courseId/lessons/:lessonId/content`.
