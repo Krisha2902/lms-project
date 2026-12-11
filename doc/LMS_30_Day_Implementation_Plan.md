@@ -120,11 +120,11 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
   - Automatic Estimated Reading Time (`min read`) & word count indicator + font-size switcher (`A-`, `A`, `A+`).
 - [x] Integrated into `ClassroomPage.jsx` with Theater Mode drawer auto-collapse and seamless switching between Video, Article, and Quiz lessons.
 
-#### [ ] Day 13: Secure Asset Delivery Engine
-- [ ] Content gating endpoint: `GET /api/courses/:courseId/lessons/:lessonId/content`.
-- [ ] Non-enrolled users ke liye video URLs redact/hide karna (`isFreePreview` lessons chhodkar).
-- [ ] Enrolled students ke liye time-limited signed tokens / obfuscated stream links generate karna.
-- [ ] *Verification*: Network tab mein direct video URL bina enrollment token ke na dikhe.
+#### [x] Day 13: Secure Asset Delivery Engine — COMPLETED
+- [x] Content gating endpoint: `GET /api/courses/:courseId/lessons/:lessonId/content` (`backend/controllers/courseController.js`).
+- [x] Non-enrolled users ke liye `GET /api/courses/:slug` mein locked lessons ke `videoUrl` aur `textContent` redact/hide kiye gaye (`redactCourseAssets` in `backend/utils/assetSigner.js`, `isFreePreview` lessons chhodkar).
+- [x] Enrolled students aur free preview visitors ke liye 15-minute HMAC-JWT signed tokens & obfuscated stream links (`/api/courses/:courseId/lessons/:lessonId/stream?token=...`) generate kiye gaye + `/stream` verifier (`302` redirect / `?resolve=1` embed resolution) & `VideoPlayerViewport.jsx` integration complete.
+- [x] *Verification*: Verified `day13.assetDelivery.test.js` (`9/9` passed — locked assets redacted in `/api/courses/:slug` & `/content`, signed tokens enforced, tampered/expired/wrong-lesson tokens blocked with `401`/`403`).
 
 #### [ ] Day 14: Linear Progression State Machine & `ProgressService`
 - [ ] `models/Progress.js` schema banana:

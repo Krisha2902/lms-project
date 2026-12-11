@@ -190,6 +190,22 @@
               "path": ["api", "courses", "{{sampleCourseId}}", "lessons", "les_101", "content"]
             }
           }
+        },
+        {
+          "name": "Stream Signed Lesson Asset",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{sampleCourseId}}/lessons/les_101/stream?token={{signedAssetToken}}&resolve=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{sampleCourseId}}", "lessons", "les_101", "stream"],
+              "query": [
+                { "key": "token", "value": "{{signedAssetToken}}" },
+                { "key": "resolve", "value": "1" }
+              ]
+            }
+          }
         }
       ]
     },

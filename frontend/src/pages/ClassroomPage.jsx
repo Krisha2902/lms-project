@@ -480,6 +480,20 @@ export default function ClassroomPage() {
                       <ClockIcon className="w-3.5 h-3.5" />
                       {activeLessonMeta.durationMinutes}m
                     </span>
+                    {activeLessonContent?.lesson?.assetProtected && (
+                      <span
+                        title={
+                          activeLessonContent?.lesson?.playback?.expiresAt
+                            ? `Signed link expires at ${new Date(
+                                activeLessonContent.lesson.playback.expiresAt
+                              ).toLocaleTimeString()}`
+                            : 'Enrollment-gated asset'
+                        }
+                        className="px-3 py-1 rounded-full bg-[#f1f8ed] border border-[#cde3c3] text-[11px] font-bold text-[#14532d]"
+                      >
+                        Signed Stream
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -496,6 +510,7 @@ export default function ClassroomPage() {
                     <VideoPlayerViewport
                       key={activeLessonId}
                       videoUrl={activeLessonContent?.lesson?.videoUrl || ''}
+                      playback={activeLessonContent?.lesson?.playback || null}
                       title={activeLessonMeta.title}
                       theaterMode={theaterMode}
                       onToggleTheater={handleToggleTheater}

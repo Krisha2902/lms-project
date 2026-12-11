@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   PlayIcon,
   PauseIcon,
@@ -10,6 +10,16 @@ import {
 } from './Icons';
 
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+
+function buildSignedStreamUrl(streamPath) {
+  if (!streamPath || typeof streamPath !== 'string') return '';
+  if (streamPath.startsWith('http://') || streamPath.startsWith('https://')) {
+    return streamPath;
+  }
+  const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+  const serverOrigin = apiBase.replace(/\/api\/?$/, '');
+  return `${serverOrigin}${streamPath}`;
+}
 
 // Convert YouTube / Vimeo links into responsive embed URLs when applicable
 function getEmbedUrl(rawUrl) {
@@ -42,6 +52,7 @@ function formatTime(seconds) {
 
 export default function VideoPlayerViewport({
   videoUrl = '',
+  playback = null,
   title = 'Lesson Video',
   theaterMode = false,
   onToggleTheater
@@ -55,9 +66,57 @@ export default function VideoPlayerViewport({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [embedResolution, setEmbedResolution] = useState({
+    forUrl: '',
+    url: null,
+    failed: false
+  });
 
-  const embedUrl = getEmbedUrl(videoUrl);
-  const effectiveSrc = videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4';
+  const signedFullUrl = playback?.streamUrl ? buildSignedStreamUrl(playback.streamUrl) : '';
+  const needsEmbedResolve = Boolean(playback?.isEmbed && signedFullUrl);
+  const resolvingEmbed = needsEmbedResolve && embedResolution.forUrl !== signedFullUrl;
+
+  useEffect(() => {
+    if (!needsEmbedResolve) return;
+    let active = true;
+
+    const separator = signedFullUrl.includes('?') ? '&' : '?';
+    fetch(`${signedFullUrl}${separator}resolve=1`)
+      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        if (ok && json?.data?.streamSource) {
+          setEmbedResolution({
+            forUrl: signedFullUrl,
+            url: json.data.streamSource,
+            failed: false
+          });
+        } else {
+          setEmbedResolution({ forUrl: signedFullUrl, url: null, failed: true });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setEmbedResolution({ forUrl: signedFullUrl, url: null, failed: true });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [needsEmbedResolve, signedFullUrl]);
+
+  const directEmbedUrl = getEmbedUrl(videoUrl);
+  const embedUrl = needsEmbedResolve
+    ? embedResolution.forUrl === signedFullUrl
+      ? embedResolution.url
+      : null
+    : directEmbedUrl;
+  const hasStreamError =
+    videoError ||
+    (needsEmbedResolve && embedResolution.forUrl === signedFullUrl && embedResolution.failed);
+  const effectiveSrc =
+    signedFullUrl || videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4';
 
   const togglePlay = () => {
     const vid = videoRef.current;
@@ -115,6 +174,19 @@ export default function VideoPlayerViewport({
 
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
+  if (playback?.isEmbed && resolvingEmbed) {
+    return (
+      <div ref={containerRef} className="bg-[#0c251b] flex flex-col">
+        <div className="aspect-video w-full bg-black flex items-center justify-center text-white">
+          <div className="text-center">
+            <div className="w-8 h-8 rounded-full border-3 border-white/20 border-t-[#c3f53c] animate-spin mx-auto mb-3"></div>
+            <p className="text-xs text-emerald-200">Authorizing signed stream...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Responsive Iframe Embed Mode (YouTube / Vimeo)
   if (embedUrl) {
     return (
@@ -130,7 +202,8 @@ export default function VideoPlayerViewport({
         </div>
         <div className="px-4 py-2.5 bg-[#0a2016] text-white flex items-center justify-between text-xs border-t border-white/10">
           <span className="text-emerald-200/80 font-medium truncate">
-            Embedded Stream · {title}
+            {playback?.signedToken ? 'Signed Stream · ' : 'Embedded Stream · '}
+            {title}
           </span>
           {onToggleTheater && (
             <button
@@ -159,11 +232,13 @@ export default function VideoPlayerViewport({
         onClick={togglePlay}
         className="aspect-video w-full bg-black relative flex items-center justify-center cursor-pointer group overflow-hidden"
       >
-        {videoError ? (
+        {hasStreamError ? (
           <div className="text-center p-6 text-white space-y-3">
             <p className="text-sm font-bold">Video stream unavailable in offline preview</p>
-            <p className="text-xs text-emerald-200/70 max-w-md mx-auto break-all">
-              Source: {effectiveSrc}
+            <p className="text-xs text-emerald-200/70 max-w-md mx-auto">
+              {playback?.signedToken
+                ? 'Protected signed stream could not reach media server in offline preview.'
+                : `Source: ${effectiveSrc}`}
             </p>
             <button
               type="button"
