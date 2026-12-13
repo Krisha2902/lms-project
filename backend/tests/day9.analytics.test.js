@@ -10,6 +10,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
+const Progress = require('../models/Progress');
 const app = require('../app');
 
 const STUDENT_ID = new mongoose.Types.ObjectId('674500000000000000000001');
@@ -43,6 +44,12 @@ Course.find = () => ({
 });
 
 Enrollment.aggregate = async () => mockEnrollAgg;
+
+Progress.find = () => ({
+    select: () => ({
+        lean: async () => []
+    })
+});
 
 function invokeRequest(method, url, body = null, headers = {}) {
     return new Promise((resolve) => {

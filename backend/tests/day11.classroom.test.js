@@ -10,6 +10,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
+const Progress = require('../models/Progress');
 const app = require('../app');
 
 const STUDENT_ID = new mongoose.Types.ObjectId('674500000000000000000001');
@@ -107,6 +108,18 @@ Enrollment.findOneAndUpdate = (query) => ({
                       lastAccessedAt: new Date()
                   }
                 : null
+    })
+});
+
+Progress.find = () => ({
+    select: () => ({
+        lean: async () => []
+    })
+});
+
+Progress.findOne = () => ({
+    select: () => ({
+        lean: async () => null
     })
 });
 

@@ -46,12 +46,45 @@ export default function ClassroomPage() {
   };
 
   const [loading, setLoading] = useState(true);
+  const [completing, setCompleting] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
+  };
+
+  const handleCompleteLesson = async () => {
+    if (!courseId || !activeLessonId || completing) return;
+    setCompleting(true);
+    try {
+      const res = await api.post('/progress/complete-lesson', {
+        courseId,
+        lessonId: activeLessonId
+      });
+      const payload = res.data?.data || {};
+      if (payload.progress) {
+        setProgress({
+          completedLessonIds: payload.progress.completedLessonIds || [],
+          currentLessonId: payload.progress.currentLessonId || null,
+          percentage: payload.progress.percentage || 0,
+          isCompleted: Boolean(payload.progress.isCompleted)
+        });
+      }
+      if (payload.progress?.isCompleted) {
+        showToast('Course 100% completed! Well done.');
+      } else if (payload.nextLessonId) {
+        showToast('Lesson completed! Advancing to next lesson.');
+        setActiveLessonId(payload.nextLessonId);
+      } else {
+        showToast('Lesson marked as complete.');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not mark lesson complete.');
+    } finally {
+      setCompleting(false);
+    }
   };
 
   // Load classroom syllabus & state
@@ -549,9 +582,34 @@ export default function ClassroomPage() {
                     ← Previous Lesson
                   </button>
 
-                  <span className="text-xs font-medium text-gray-500">
-                    Lesson {activeIndex + 1} of {flatLessons.length}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-medium text-gray-500">
+                      Lesson {activeIndex + 1} of {flatLessons.length}
+                    </span>
+
+                    {completedSet.has(activeLessonId) ? (
+                      <span className="px-4 py-2 rounded-full bg-[#eaf7e2] border border-[#c8e7b5] text-[#14532d] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                        <CheckIcon className="w-4 h-4" />
+                        <span>Completed</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={completing}
+                        onClick={handleCompleteLesson}
+                        className="px-5 py-2 rounded-full bg-[#c3f53c] hover:bg-[#b5eb2a] text-[#0f2d1e] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+                      >
+                        <CheckIcon className="w-4 h-4" />
+                        <span>
+                          {completing
+                            ? 'Saving...'
+                            : nextLesson
+                            ? 'Mark Complete & Continue'
+                            : 'Complete Course'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
 
                   <button
                     type="button"
@@ -559,7 +617,7 @@ export default function ClassroomPage() {
                     onClick={() => {
                       if (!nextLesson) return;
                       if (isNextLocked) {
-                        showToast('Locked: Complete this lesson first in Day 14 to advance.');
+                        showToast('Locked: Complete this lesson first to unlock the next lesson.');
                         return;
                       }
                       setActiveLessonId(nextLesson.lessonId);
