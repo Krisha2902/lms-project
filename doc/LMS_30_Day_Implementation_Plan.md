@@ -126,15 +126,14 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Enrolled students aur free preview visitors ke liye 15-minute HMAC-JWT signed tokens & obfuscated stream links (`/api/courses/:courseId/lessons/:lessonId/stream?token=...`) generate kiye gaye + `/stream` verifier (`302` redirect / `?resolve=1` embed resolution) & `VideoPlayerViewport.jsx` integration complete.
 - [x] *Verification*: Verified `day13.assetDelivery.test.js` (`9/9` passed — locked assets redacted in `/api/courses/:slug` & `/content`, signed tokens enforced, tampered/expired/wrong-lesson tokens blocked with `401`/`403`).
 
-#### [ ] Day 14: Linear Progression State Machine & `ProgressService`
-- [ ] `models/Progress.js` schema banana:
-  - `studentId`, `courseId`, `completedLessons` (`[{ lessonId, completedAt }]`), `currentLessonId`, `percentage`, `isCompleted`.
-- [ ] Backend `ProgressService` linear state logic:
-  - Strict prerequisite check: Lesson `n` tabhi complete mark ho sakti hai jab pehle ki lessons completed hon.
+#### [x] Day 14: Linear Progression State Machine & `ProgressService` — COMPLETED
+- [x] `models/Progress.js` schema banaya gaya (`studentId`, `courseId`, `completedLessons` `[{ lessonId, completedAt }]`, `currentLessonId`, `percentage`, `isCompleted`, unique `{ studentId, courseId }` index).
+- [x] Backend `ProgressService` (`backend/services/ProgressService.js`) linear state logic implement kiya gaya:
+  - Strict prerequisite check: Lesson `n` tabhi complete mark ho sakti hai jab `0..n-1` lessons completed hon.
   - Atomic `$addToSet` update (duplicate counts prevent karne ke liye).
-  - Automatic recalculation: `percentage = (completedLessons.length / totalLessonsInCourse) * 100`.
-- [ ] Endpoint: `POST /api/progress/complete-lesson`.
-- [ ] *Verification*: Prerequisite lessons skip karke complete API call karne par validation error aana chahiye.
+  - Automatic recalculation: `percentage = Math.round((completedLessons.length / totalLessonsInCourse) * 100)` + `isCompleted` & Enrollment `'completed'` sync.
+- [x] Endpoints: `POST /api/progress/complete-lesson` aur `GET /api/progress/:courseId` (`ClassroomPage.jsx` "Mark Complete & Continue" button connected).
+- [x] *Verification*: `day14.progress.test.js` (`8/8` passed — prerequisite skip par `400` validation error, atomic deduplication, aur sequential `33% -> 67% -> 100%` completion verified).
 
 #### [ ] Day 15: Classroom Auto-Resume & Real-Time Sync (< 200ms)
 - [ ] Auto-resume logic: Course open karte hi student last incomplete lesson par automatically redirect ho.

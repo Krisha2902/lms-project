@@ -288,6 +288,44 @@
           }
         }
       ]
+    },
+    {
+      "name": "Progress API",
+      "item": [
+        {
+          "name": "Complete Lesson (Linear Progression)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{sampleCourseId}}\",\n  \"lessonId\": \"les_101\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/progress/complete-lesson",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "progress", "complete-lesson"]
+            }
+          }
+        },
+        {
+          "name": "Get Course Progress",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/progress/{{sampleCourseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "progress", "{{sampleCourseId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
