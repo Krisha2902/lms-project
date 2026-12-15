@@ -1,4 +1,8 @@
-const { completeLesson, getCourseProgress } = require('../services/ProgressService');
+const {
+    completeLesson,
+    getCourseProgress,
+    setCurrentLesson
+} = require('../services/ProgressService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 /**
@@ -58,7 +62,30 @@ const fetchCourseProgress = async (req, res) => {
     }
 };
 
+/**
+ * Persist student's active lesson cursor for auto-resume (< 150ms).
+ * PATCH /api/progress/current-lesson
+ */
+const updateCurrentLesson = async (req, res) => {
+    try {
+        const { courseId, lessonId } = req.body || {};
+        const result = await setCurrentLesson({
+            user: req.user,
+            courseId,
+            lessonId
+        });
+
+        return sendSuccess(res, 200, 'Active lesson synced', result);
+    } catch (error) {
+        if (error.statusCode) {
+            return sendError(res, error.statusCode, error.message);
+        }
+        return sendError(res, 500, 'Failed to sync active lesson', error);
+    }
+};
+
 module.exports = {
     markLessonComplete,
-    fetchCourseProgress
+    fetchCourseProgress,
+    updateCurrentLesson
 };
