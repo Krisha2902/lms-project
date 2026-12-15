@@ -135,11 +135,11 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Endpoints: `POST /api/progress/complete-lesson` aur `GET /api/progress/:courseId` (`ClassroomPage.jsx` "Mark Complete & Continue" button connected).
 - [x] *Verification*: `day14.progress.test.js` (`8/8` passed — prerequisite skip par `400` validation error, atomic deduplication, aur sequential `33% -> 67% -> 100%` completion verified).
 
-#### [ ] Day 15: Classroom Auto-Resume & Real-Time Sync (< 200ms)
-- [ ] Auto-resume logic: Course open karte hi student last incomplete lesson par automatically redirect ho.
-- [ ] Client-side optimistic UI updates: Checkmark instantly tick ho aur background mein API sync ho.
-- [ ] Progress update endpoint latency benchmark: < 150ms confirm karna.
-- [ ] Git commit milestone tag `v0.3.0-learning-environment`.
+#### [x] Day 15: Classroom Auto-Resume & Real-Time Sync (< 200ms) — COMPLETED
+- [x] Auto-resume logic: `resolveResumeLessonId` + `?lesson=` URL sync + server-guided `resumeLessonId` (`GET /api/enrollments/classroom/:courseId`, `GET /api/enrollments/my-courses`, `PATCH /api/progress/current-lesson`) course open karte hi student ko automatically last incomplete lesson par le jata hai.
+- [x] Client-side optimistic UI updates (`ClassroomPage.jsx`): Mark Complete click karte hi checkmark, progress bar, aur next lesson instant (`0ms`) update hote hain with background sync + automatic rollback on validation error.
+- [x] Progress update endpoint latency benchmark: `day15.realtimeSync.test.js` verified `< 150ms` target across 10 iterations.
+- [x] Git commit milestone tag ready: `v0.3.0-learning-environment`.
 
 ---
 

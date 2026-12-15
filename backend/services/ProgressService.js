@@ -234,6 +234,35 @@ async function completeLesson({ user, courseId, lessonId }) {
 }
 
 /**
+ * Determine which lesson the student should auto-resume at upon opening the classroom:
+ * Prioritizes an unlocked incomplete `currentLessonId`, otherwise the first incomplete lesson.
+ */
+function resolveResumeLessonId(flatLessons, completedLessonIds = [], currentLessonId = null) {
+    if (!Array.isArray(flatLessons) || flatLessons.length === 0) return null;
+
+    const completedSet = new Set(
+        completedLessonIds.map((item) => (typeof item === 'string' ? item : item?.lessonId))
+    );
+
+    const firstIncompleteIdx = flatLessons.findIndex((l) => !completedSet.has(l.lessonId));
+
+    // All lessons completed: honor currentLessonId if valid, else fall back to first lesson
+    if (firstIncompleteIdx === -1) {
+        const hasCurrent = currentLessonId && flatLessons.some((l) => l.lessonId === currentLessonId);
+        return hasCurrent ? currentLessonId : flatLessons[0].lessonId;
+    }
+
+    if (currentLessonId) {
+        const currentIdx = flatLessons.findIndex((l) => l.lessonId === currentLessonId);
+        if (currentIdx !== -1 && currentIdx <= firstIncompleteIdx && !completedSet.has(currentLessonId)) {
+            return currentLessonId;
+        }
+    }
+
+    return flatLessons[firstIncompleteIdx].lessonId;
+}
+
+/**
  * Retrieve structured progress state for a student & course.
  */
 async function getCourseProgress({ user, courseId }) {
@@ -253,12 +282,14 @@ async function getCourseProgress({ user, courseId }) {
     const prog = await Progress.findOne({ studentId: user._id, courseId }).lean();
 
     if (!prog) {
+        const firstId = flatLessons[0]?.lessonId || null;
         return {
             courseId,
             studentId: user._id,
             completedLessons: [],
             completedLessonIds: [],
-            currentLessonId: flatLessons[0]?.lessonId || null,
+            currentLessonId: firstId,
+            resumeLessonId: firstId,
             percentage: 0,
             isCompleted: false,
             completedCount: 0,
@@ -266,11 +297,121 @@ async function getCourseProgress({ user, courseId }) {
         };
     }
 
-    return formatProgressPayload(prog, flatLessons.length);
+    const formatted = formatProgressPayload(prog, flatLessons.length);
+    return {
+        ...formatted,
+        resumeLessonId: resolveResumeLessonId(
+            flatLessons,
+            formatted.completedLessonIds,
+            formatted.currentLessonId
+        )
+    };
+}
+
+/**
+ * Persist the student's active lesson cursor for accurate cross-device auto-resume (< 150ms).
+ * Enforces enrollment and linear unlock checks before updating currentLessonId.
+ */
+async function setCurrentLesson({ user, courseId, lessonId }) {
+    if (!mongoose.Types.ObjectId.isValid(courseId)) {
+        throw serviceError(400, 'Invalid course ID format');
+    }
+
+    if (!lessonId || typeof lessonId !== 'string' || !lessonId.trim()) {
+        throw serviceError(400, 'Lesson ID is required');
+    }
+
+    const cleanLessonId = lessonId.trim();
+    const studentId = user._id;
+
+    const course = await Course.findById(courseId)
+        .select('instructorId chapters')
+        .lean();
+
+    if (!course) {
+        throw serviceError(404, 'Course not found');
+    }
+
+    const isOwnerOrAdmin =
+        user.role === 'admin' ||
+        (course.instructorId && course.instructorId.toString() === studentId.toString());
+
+    if (!isOwnerOrAdmin) {
+        const enrollment = await Enrollment.findOne({
+            studentId,
+            courseId,
+            status: { $in: ['active', 'completed'] }
+        }).lean();
+
+        if (!enrollment) {
+            throw serviceError(
+                403,
+                'Access Denied: You must be enrolled in this course to sync classroom state'
+            );
+        }
+    }
+
+    const flatLessons = flattenCourseLessons(course);
+    const targetIdx = flatLessons.findIndex((l) => l.lessonId === cleanLessonId);
+    if (targetIdx === -1) {
+        throw serviceError(404, 'Lesson not found in this course');
+    }
+
+    // Lookup existing progress to confirm linear unlock boundary
+    const existing = await Progress.findOne({ studentId, courseId }).lean();
+    const completedSet = new Set(
+        (existing?.completedLessons || []).map((item) => item.lessonId || item)
+    );
+    let firstIncompleteIdx = flatLessons.findIndex((l) => !completedSet.has(l.lessonId));
+    if (firstIncompleteIdx === -1) firstIncompleteIdx = flatLessons.length;
+
+    const targetLessonMeta = course.chapters
+        ?.flatMap((c) => c.lessons || [])
+        .find((l) => l.lessonId === cleanLessonId);
+    const isUnlocked =
+        isOwnerOrAdmin ||
+        completedSet.has(cleanLessonId) ||
+        targetIdx <= firstIncompleteIdx ||
+        Boolean(targetLessonMeta?.isFreePreview);
+
+    if (!isUnlocked) {
+        throw serviceError(
+            403,
+            'Lesson is locked. Complete previous lessons first to activate this lesson.'
+        );
+    }
+
+    const updatedDoc = await Progress.findOneAndUpdate(
+        { studentId, courseId },
+        {
+            $set: { currentLessonId: cleanLessonId },
+            $setOnInsert: {
+                studentId,
+                courseId,
+                completedLessons: [],
+                percentage: 0,
+                isCompleted: false
+            }
+        },
+        { upsert: true, new: true }
+    );
+
+    const formatted = formatProgressPayload(updatedDoc, flatLessons.length);
+    return {
+        currentLessonId: cleanLessonId,
+        resumeLessonId: resolveResumeLessonId(
+            flatLessons,
+            formatted.completedLessonIds,
+            cleanLessonId
+        ),
+        progress: formatted
+    };
 }
 
 module.exports = {
     flattenCourseLessons,
+    resolveResumeLessonId,
     completeLesson,
-    getCourseProgress
+    getCourseProgress,
+    setCurrentLesson
 };

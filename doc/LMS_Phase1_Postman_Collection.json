@@ -324,6 +324,25 @@
               "path": ["api", "progress", "{{sampleCourseId}}"]
             }
           }
+        },
+        {
+          "name": "Update Current Lesson (Auto-Resume Sync)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{sampleCourseId}}\",\n  \"lessonId\": \"les_102\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/progress/current-lesson",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "progress", "current-lesson"]
+            }
+          }
         }
       ]
     }

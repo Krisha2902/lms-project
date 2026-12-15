@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Enrollment = require('../models/Enrollment');
 const Course = require('../models/Course');
+const { flattenCourseLessons, resolveResumeLessonId } = require('../services/ProgressService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 // Enroll logged-in student in a course (Idempotent: prevents duplicate enrollments)
@@ -114,6 +115,12 @@ const getMyEnrolledCourses = async (req, res) => {
                 );
 
                 const prog = progressMap[course._id.toString()];
+                const flatLessons = flattenCourseLessons(course);
+                const resumeLessonId = resolveResumeLessonId(
+                    flatLessons,
+                    prog?.completedLessons || [],
+                    prog?.currentLessonId || null
+                );
                 const progressPercentage = prog
                     ? Math.round(prog.percentage || 0)
                     : enrollment.status === 'completed'
@@ -138,7 +145,8 @@ const getMyEnrolledCourses = async (req, res) => {
                     progress: {
                         percentage: progressPercentage,
                         completedCount: prog?.completedLessons?.length || 0,
-                        currentLessonId: prog?.currentLessonId || null,
+                        currentLessonId: prog?.currentLessonId || resumeLessonId,
+                        resumeLessonId,
                         isCompleted: Boolean(prog?.isCompleted || enrollment.status === 'completed')
                     }
                 };
@@ -228,9 +236,11 @@ const getClassroomCourse = async (req, res) => {
 
         // Load Progress if Day 14 Progress model is registered
         const ProgressModel = mongoose.models.Progress;
+        const flatLessons = flattenCourseLessons(course);
         let progressData = {
             completedLessonIds: [],
-            currentLessonId: null,
+            currentLessonId: flatLessons[0]?.lessonId || null,
+            resumeLessonId: flatLessons[0]?.lessonId || null,
             percentage: enrollment?.status === 'completed' ? 100 : 0,
             isCompleted: enrollment?.status === 'completed'
         };
@@ -240,11 +250,18 @@ const getClassroomCourse = async (req, res) => {
                 .select('completedLessons currentLessonId percentage isCompleted')
                 .lean();
             if (prog) {
+                const completedLessonIds = (prog.completedLessons || []).map(
+                    (item) => item.lessonId || item
+                );
+                const resumeLessonId = resolveResumeLessonId(
+                    flatLessons,
+                    completedLessonIds,
+                    prog.currentLessonId || null
+                );
                 progressData = {
-                    completedLessonIds: (prog.completedLessons || []).map(
-                        (item) => item.lessonId || item
-                    ),
-                    currentLessonId: prog.currentLessonId || null,
+                    completedLessonIds,
+                    currentLessonId: prog.currentLessonId || resumeLessonId,
+                    resumeLessonId,
                     percentage: Math.round(prog.percentage || 0),
                     isCompleted: Boolean(prog.isCompleted)
                 };

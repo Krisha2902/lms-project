@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import VideoPlayerViewport from '../components/VideoPlayerViewport';
 import ArticleReaderViewport from '../components/ArticleReaderViewport';
@@ -18,8 +18,18 @@ import {
   ArrowRightIcon
 } from '../components/Icons';
 
+async function syncLessonCompletionRequest(courseId, lessonId) {
+  const startMs = performance.now();
+  const res = await api.post('/progress/complete-lesson', { courseId, lessonId });
+  const elapsed = Math.max(1, Math.round(performance.now() - startMs));
+  return { payload: res.data?.data || {}, elapsed };
+}
+
 export default function ClassroomPage() {
   const { courseId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedLessonRef = useRef(searchParams.get('lesson'));
+  const pendingCompleteRef = useRef(new Set());
 
   const [course, setCourse] = useState(null);
   const [progress, setProgress] = useState({
@@ -46,7 +56,9 @@ export default function ClassroomPage() {
   };
 
   const [loading, setLoading] = useState(true);
-  const [completing, setCompleting] = useState(false);
+  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
+  const [lastSyncMs, setLastSyncMs] = useState(null);
+  const [resumedBanner, setResumedBanner] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -55,35 +67,79 @@ export default function ClassroomPage() {
     setTimeout(() => setToast(''), 3000);
   };
 
+  const syncCurrentLessonCursor = (lessonId) => {
+    if (!courseId || !lessonId) return;
+    setSearchParams({ lesson: lessonId }, { replace: true });
+    setProgress((prev) => ({ ...prev, currentLessonId: lessonId }));
+    api.patch('/progress/current-lesson', { courseId, lessonId }).catch(() => {});
+  };
+
+  // Client-side Optimistic UI + Background Real-Time Sync (< 150ms target)
   const handleCompleteLesson = async () => {
-    if (!courseId || !activeLessonId || completing) return;
-    setCompleting(true);
+    const targetLessonId = activeLessonId;
+    if (!courseId || !targetLessonId || pendingCompleteRef.current.has(targetLessonId)) {
+      return;
+    }
+
+    pendingCompleteRef.current.add(targetLessonId);
+    const prevProgress = progress;
+    const prevActiveLessonId = activeLessonId;
+
+    // 1. Instant Optimistic Update (0ms UI response)
+    const optimisticSet = new Set(progress.completedLessonIds || []);
+    optimisticSet.add(targetLessonId);
+    const optimisticIds = Array.from(optimisticSet);
+    const totalCount = flatLessons.length || 1;
+    const optimisticPct = Math.min(100, Math.round((optimisticIds.length / totalCount) * 100));
+    const optimisticDone = optimisticIds.length >= totalCount;
+    const optimisticNext = flatLessons.find((l) => !optimisticSet.has(l.lessonId)) || null;
+    const optimisticCursor = optimisticNext ? optimisticNext.lessonId : targetLessonId;
+
+    setProgress({
+      ...progress,
+      completedLessonIds: optimisticIds,
+      currentLessonId: optimisticCursor,
+      resumeLessonId: optimisticCursor,
+      percentage: optimisticPct,
+      isCompleted: optimisticDone
+    });
+    setSyncStatus('syncing');
+    setResumedBanner('');
+
+    if (optimisticDone) {
+      showToast('Course 100% completed! Syncing progress...');
+    } else if (optimisticNext) {
+      setActiveLessonId(optimisticNext.lessonId);
+      setSearchParams({ lesson: optimisticNext.lessonId }, { replace: true });
+    }
+
+    // 2. Background Server Sync & Latency Measurement
     try {
-      const res = await api.post('/progress/complete-lesson', {
+      const { payload, elapsed } = await syncLessonCompletionRequest(
         courseId,
-        lessonId: activeLessonId
-      });
-      const payload = res.data?.data || {};
+        targetLessonId
+      );
+      setLastSyncMs(elapsed);
+
       if (payload.progress) {
         setProgress({
-          completedLessonIds: payload.progress.completedLessonIds || [],
-          currentLessonId: payload.progress.currentLessonId || null,
-          percentage: payload.progress.percentage || 0,
+          completedLessonIds: payload.progress.completedLessonIds || optimisticIds,
+          currentLessonId: payload.progress.currentLessonId || optimisticCursor,
+          resumeLessonId: payload.progress.currentLessonId || optimisticCursor,
+          percentage: payload.progress.percentage ?? optimisticPct,
           isCompleted: Boolean(payload.progress.isCompleted)
         });
       }
-      if (payload.progress?.isCompleted) {
-        showToast('Course 100% completed! Well done.');
-      } else if (payload.nextLessonId) {
-        showToast('Lesson completed! Advancing to next lesson.');
-        setActiveLessonId(payload.nextLessonId);
-      } else {
-        showToast('Lesson marked as complete.');
-      }
+      setSyncStatus('synced');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Could not mark lesson complete.');
+      // Roll back optimistic state if prerequisite or server validation rejects completion
+      setProgress(prevProgress);
+      setActiveLessonId(prevActiveLessonId);
+      setSearchParams({ lesson: prevActiveLessonId }, { replace: true });
+      setSyncStatus('error');
+      showToast(err.response?.data?.message || 'Could not sync completion; reverted change.');
     } finally {
-      setCompleting(false);
+      pendingCompleteRef.current.delete(targetLessonId);
     }
   };
 
@@ -118,16 +174,36 @@ export default function ClassroomPage() {
         });
         setExpandedChapters(expanded);
 
-        // Pick initial lesson (resume currentLessonId or first incomplete or first lesson)
+        // Auto-resume: prioritize unlocked URL param -> last incomplete lesson -> first lesson
         const completedSet = new Set(prog.completedLessonIds || []);
+        const firstIncompleteIdx = orderedLessons.findIndex(
+          (l) => !completedSet.has(l.lessonId)
+        );
+        const reqId = requestedLessonRef.current;
+        const reqIdx = reqId ? orderedLessons.findIndex((l) => l.lessonId === reqId) : -1;
+        const isReqUnlocked =
+          reqIdx !== -1 &&
+          (completedSet.has(reqId) ||
+            firstIncompleteIdx === -1 ||
+            reqIdx <= firstIncompleteIdx ||
+            Boolean(orderedLessons[reqIdx]?.isFreePreview));
+
         const initialLesson =
+          (isReqUnlocked ? orderedLessons[reqIdx] : null) ||
+          (prog.resumeLessonId
+            ? orderedLessons.find((l) => l.lessonId === prog.resumeLessonId)
+            : null) ||
+          (firstIncompleteIdx !== -1 ? orderedLessons[firstIncompleteIdx] : null) ||
           orderedLessons.find((l) => l.lessonId === prog.currentLessonId) ||
-          orderedLessons.find((l) => !completedSet.has(l.lessonId)) ||
           orderedLessons[0] ||
           null;
 
         if (initialLesson) {
           setActiveLessonId(initialLesson.lessonId);
+          setSearchParams({ lesson: initialLesson.lessonId }, { replace: true });
+          if (completedSet.size > 0 && !prog.isCompleted) {
+            setResumedBanner(`Auto-resumed: ${initialLesson.title}`);
+          }
         }
       } catch (err) {
         if (!active) return;
@@ -143,7 +219,7 @@ export default function ClassroomPage() {
     return () => {
       active = false;
     };
-  }, [courseId]);
+  }, [courseId, setSearchParams]);
 
   // Fetch active lesson content securely via enrollment-gated endpoint
   useEffect(() => {
@@ -206,7 +282,9 @@ export default function ClassroomPage() {
       return;
     }
     setActiveLessonId(lesson.lessonId);
+    setResumedBanner('');
     setMobileDrawerOpen(false);
+    syncCurrentLessonCursor(lesson.lessonId);
   };
 
   const activeIndex = flatLessons.findIndex((l) => l.lessonId === activeLessonId);
@@ -394,7 +472,11 @@ export default function ClassroomPage() {
     <div className="min-h-screen bg-[#fafcf9] text-[#0f2317] flex flex-col">
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#0f2d1e] text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-emerald-700/50 flex items-center gap-3">
-          <LockIcon className="w-4 h-4 text-[#c3f53c]" />
+          {toast.startsWith('Locked') || toast.startsWith('Prerequisite') || toast.startsWith('Could not') ? (
+            <LockIcon className="w-4 h-4 text-[#c3f53c]" />
+          ) : (
+            <CheckIcon className="w-4 h-4 text-[#c3f53c]" />
+          )}
           <p className="text-xs sm:text-sm font-medium">{toast}</p>
         </div>
       )}
@@ -436,8 +518,23 @@ export default function ClassroomPage() {
           </div>
         </div>
 
-        {/* Total Course Progress Bar */}
+        {/* Total Course Progress Bar & Sync State */}
         <div className="flex items-center gap-3 shrink-0">
+          {resumedBanner && (
+            <span className="hidden xl:inline-flex px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-[#c3f53c] max-w-52 truncate">
+              {resumedBanner}
+            </span>
+          )}
+          {syncStatus === 'syncing' && (
+            <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200">
+              Syncing...
+            </span>
+          )}
+          {syncStatus === 'synced' && (
+            <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-[#164e33] text-[10px] font-bold text-[#c3f53c]">
+              Synced{lastSyncMs !== null ? ` · ${lastSyncMs}ms` : ''}
+            </span>
+          )}
           <div className="hidden sm:block w-36 md:w-48">
             <div className="flex items-center justify-between text-[10px] font-bold text-emerald-200 mb-1">
               <span>
@@ -576,7 +673,12 @@ export default function ClassroomPage() {
                   <button
                     type="button"
                     disabled={!prevLesson}
-                    onClick={() => prevLesson && setActiveLessonId(prevLesson.lessonId)}
+                    onClick={() => {
+                      if (!prevLesson) return;
+                      setActiveLessonId(prevLesson.lessonId);
+                      setResumedBanner('');
+                      syncCurrentLessonCursor(prevLesson.lessonId);
+                    }}
                     className="px-4 py-2 rounded-full border border-[#dce4d9] text-xs sm:text-sm font-semibold text-[#0f2317] hover:bg-[#f4f7f2] disabled:opacity-40 cursor-pointer"
                   >
                     ← Previous Lesson
@@ -595,17 +697,12 @@ export default function ClassroomPage() {
                     ) : (
                       <button
                         type="button"
-                        disabled={completing}
                         onClick={handleCompleteLesson}
-                        className="px-5 py-2 rounded-full bg-[#c3f53c] hover:bg-[#b5eb2a] text-[#0f2d1e] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+                        className="px-5 py-2 rounded-full bg-[#c3f53c] hover:bg-[#b5eb2a] text-[#0f2d1e] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <CheckIcon className="w-4 h-4" />
                         <span>
-                          {completing
-                            ? 'Saving...'
-                            : nextLesson
-                            ? 'Mark Complete & Continue'
-                            : 'Complete Course'}
+                          {nextLesson ? 'Mark Complete & Continue' : 'Complete Course'}
                         </span>
                       </button>
                     )}
@@ -621,6 +718,8 @@ export default function ClassroomPage() {
                         return;
                       }
                       setActiveLessonId(nextLesson.lessonId);
+                      setResumedBanner('');
+                      syncCurrentLessonCursor(nextLesson.lessonId);
                     }}
                     className={`px-5 py-2 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 ${
                       isNextLocked

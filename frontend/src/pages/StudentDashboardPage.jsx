@@ -247,7 +247,13 @@ export default function StudentDashboardPage() {
 
                     <div className="shrink-0">
                       <Link
-                        to={`/learn/${recentlyAccessed.courseId._id}`}
+                        to={
+                          recentlyAccessed.progress?.resumeLessonId
+                            ? `/learn/${recentlyAccessed.courseId._id}?lesson=${encodeURIComponent(
+                                recentlyAccessed.progress.resumeLessonId
+                              )}`
+                            : `/learn/${recentlyAccessed.courseId._id}`
+                        }
                         className="bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] font-bold text-sm px-6 py-3.5 rounded-full inline-flex items-center gap-2 shadow-md transition-all"
                       >
                         <PlayIcon className="w-3.5 h-3.5 fill-current" />
@@ -353,7 +359,13 @@ export default function StudentDashboardPage() {
 
                           <div className="px-5 pb-5 pt-2">
                             <Link
-                              to={`/learn/${course._id}`}
+                              to={
+                                item.progress?.resumeLessonId
+                                  ? `/learn/${course._id}?lesson=${encodeURIComponent(
+                                      item.progress.resumeLessonId
+                                    )}`
+                                  : `/learn/${course._id}`
+                              }
                               className="w-full bg-[#0f2d1e] hover:bg-[#1a442e] text-white text-xs sm:text-sm font-semibold py-2.5 px-4 rounded-full flex items-center justify-center gap-2 transition-colors"
                             >
                               <span>{pct > 0 ? 'Resume Classroom' : 'Enter Classroom'}</span>
