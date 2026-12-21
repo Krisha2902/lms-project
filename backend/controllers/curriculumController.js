@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { normalizeAndValidateQuiz } = require('../utils/quizValidator');
 
 const createSubId = (prefix) =>
     `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -165,7 +166,7 @@ const deleteChapter = async (req, res) => {
 const addLesson = async (req, res) => {
     try {
         const { id, chapterId } = req.params;
-        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview } =
+        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview, quiz } =
             req.body;
 
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
@@ -192,6 +193,15 @@ const addLesson = async (req, res) => {
             return sendError(res, 400, 'Video URL must start with http:// or https://');
         }
 
+        let validatedQuiz = null;
+        if (quiz !== undefined && quiz !== null) {
+            const quizCheck = normalizeAndValidateQuiz(quiz, { requireQuestions: true });
+            if (!quizCheck.valid) {
+                return sendError(res, 400, quizCheck.message);
+            }
+            validatedQuiz = quizCheck.quiz;
+        }
+
         const { course, error } = await verifyCourseOwnership(id, req.user);
         if (error) {
             return sendError(res, error.status, error.message);
@@ -203,13 +213,15 @@ const addLesson = async (req, res) => {
         }
 
         const nextOrder = (targetChapter.lessons ? targetChapter.lessons.length : 0) + 1;
+        const resolvedType = contentType || 'video';
         const newLesson = {
             lessonId: createSubId('les'),
             title: cleanTitle,
             order: nextOrder,
-            contentType: contentType || 'video',
+            contentType: resolvedType,
             videoUrl: typeof videoUrl === 'string' ? videoUrl.trim() : '',
             textContent: typeof textContent === 'string' ? textContent.trim() : '',
+            quiz: resolvedType === 'quiz' ? validatedQuiz : null,
             durationMinutes: parsedDuration,
             isFreePreview: Boolean(isFreePreview)
         };
@@ -235,7 +247,7 @@ const addLesson = async (req, res) => {
 const updateLesson = async (req, res) => {
     try {
         const { id, chapterId, lessonId } = req.params;
-        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview, order } =
+        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview, order, quiz } =
             req.body;
 
         const { course, error } = await verifyCourseOwnership(id, req.user);
@@ -290,6 +302,17 @@ const updateLesson = async (req, res) => {
         }
         if (order !== undefined && !Number.isNaN(Number(order))) {
             setFields['chapters.$[ch].lessons.$[les].order'] = Number(order);
+        }
+        if (quiz !== undefined) {
+            if (quiz === null) {
+                setFields['chapters.$[ch].lessons.$[les].quiz'] = null;
+            } else {
+                const quizCheck = normalizeAndValidateQuiz(quiz, { requireQuestions: true });
+                if (!quizCheck.valid) {
+                    return sendError(res, 400, quizCheck.message);
+                }
+                setFields['chapters.$[ch].lessons.$[les].quiz'] = quizCheck.quiz;
+            }
         }
 
         if (Object.keys(setFields).length === 0) {
@@ -391,18 +414,29 @@ const syncCurriculumOrder = async (req, res) => {
             title: ch.title.trim(),
             order: cIdx + 1,
             summary: typeof ch.summary === 'string' ? ch.summary.trim() : '',
-            lessons: (Array.isArray(ch.lessons) ? ch.lessons : []).map((les, lIdx) => ({
-                lessonId: les.lessonId || createSubId('les'),
-                title: les.title.trim(),
-                order: lIdx + 1,
-                contentType: ['video', 'article', 'quiz'].includes(les.contentType)
+            lessons: (Array.isArray(ch.lessons) ? ch.lessons : []).map((les, lIdx) => {
+                const resolvedType = ['video', 'article', 'quiz'].includes(les.contentType)
                     ? les.contentType
-                    : 'video',
-                videoUrl: typeof les.videoUrl === 'string' ? les.videoUrl.trim() : '',
-                textContent: typeof les.textContent === 'string' ? les.textContent.trim() : '',
-                durationMinutes: Number(les.durationMinutes) > 0 ? Number(les.durationMinutes) : 10,
-                isFreePreview: Boolean(les.isFreePreview)
-            }))
+                    : 'video';
+                let preservedQuiz = null;
+                if (resolvedType === 'quiz' && les.quiz) {
+                    const quizCheck = normalizeAndValidateQuiz(les.quiz, { requireQuestions: false });
+                    if (quizCheck.valid) {
+                        preservedQuiz = quizCheck.quiz;
+                    }
+                }
+                return {
+                    lessonId: les.lessonId || createSubId('les'),
+                    title: les.title.trim(),
+                    order: lIdx + 1,
+                    contentType: resolvedType,
+                    videoUrl: typeof les.videoUrl === 'string' ? les.videoUrl.trim() : '',
+                    textContent: typeof les.textContent === 'string' ? les.textContent.trim() : '',
+                    quiz: preservedQuiz,
+                    durationMinutes: Number(les.durationMinutes) > 0 ? Number(les.durationMinutes) : 10,
+                    isFreePreview: Boolean(les.isFreePreview)
+                };
+            })
         }));
 
         const updatedCourse = await Course.findByIdAndUpdate(
@@ -421,6 +455,63 @@ const syncCurriculumOrder = async (req, res) => {
     }
 };
 
+// 8. PUT /api/courses/:id/chapters/:chapterId/lessons/:lessonId/quiz -> Atomic quiz question bank save
+const saveLessonQuiz = async (req, res) => {
+    try {
+        const { id, chapterId, lessonId } = req.params;
+
+        const quizCheck = normalizeAndValidateQuiz(req.body, { requireQuestions: true });
+        if (!quizCheck.valid) {
+            return sendError(res, 400, quizCheck.message);
+        }
+
+        const { course, error } = await verifyCourseOwnership(id, req.user);
+        if (error) {
+            return sendError(res, error.status, error.message);
+        }
+
+        const targetChapter = (course.chapters || []).find((c) => c.chapterId === chapterId);
+        if (!targetChapter) {
+            return sendError(res, 404, 'Chapter not found in this course');
+        }
+
+        const targetLesson = (targetChapter.lessons || []).find((l) => l.lessonId === lessonId);
+        if (!targetLesson) {
+            return sendError(res, 404, 'Lesson not found in this chapter');
+        }
+
+        const updatedCourse = await Course.findOneAndUpdate(
+            { _id: id },
+            {
+                $set: {
+                    'chapters.$[ch].lessons.$[les].contentType': 'quiz',
+                    'chapters.$[ch].lessons.$[les].quiz': quizCheck.quiz
+                }
+            },
+            {
+                new: true,
+                arrayFilters: [
+                    { 'ch.chapterId': chapterId },
+                    { 'les.lessonId': lessonId }
+                ]
+            }
+        )
+            .select('chapters')
+            .lean();
+
+        const updatedChapter = updatedCourse.chapters.find((c) => c.chapterId === chapterId);
+        const updatedLesson = updatedChapter?.lessons.find((l) => l.lessonId === lessonId);
+
+        return sendSuccess(res, 200, 'Quiz question bank saved atomically', {
+            quiz: updatedLesson?.quiz || quizCheck.quiz,
+            lesson: updatedLesson,
+            chapters: updatedCourse.chapters
+        });
+    } catch (err) {
+        return sendError(res, 500, 'Failed to save quiz question bank', err);
+    }
+};
+
 module.exports = {
     addChapter,
     updateChapter,
@@ -428,5 +519,6 @@ module.exports = {
     addLesson,
     updateLesson,
     deleteLesson,
-    syncCurriculumOrder
+    syncCurriculumOrder,
+    saveLessonQuiz
 };

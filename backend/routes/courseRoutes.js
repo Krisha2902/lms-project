@@ -16,7 +16,8 @@ const {
     addLesson,
     updateLesson,
     deleteLesson,
-    syncCurriculumOrder
+    syncCurriculumOrder,
+    saveLessonQuiz
 } = require('../controllers/curriculumController');
 const { protect, restrictTo } = require('../middleware/auth');
 const checkEnrollment = require('../middleware/checkEnrollment');
@@ -35,6 +36,7 @@ router.put('/:id/chapters/:chapterId', protect, restrictTo('instructor', 'admin'
 router.delete('/:id/chapters/:chapterId', protect, restrictTo('instructor', 'admin'), deleteChapter);
 router.post('/:id/chapters/:chapterId/lessons', protect, restrictTo('instructor', 'admin'), addLesson);
 router.put('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('instructor', 'admin'), updateLesson);
+router.put('/:id/chapters/:chapterId/lessons/:lessonId/quiz', protect, restrictTo('instructor', 'admin'), saveLessonQuiz);
 router.delete('/:id/chapters/:chapterId/lessons/:lessonId', protect, restrictTo('instructor', 'admin'), deleteLesson);
 router.put('/:id/curriculum/reorder', protect, restrictTo('instructor', 'admin'), syncCurriculumOrder);
 

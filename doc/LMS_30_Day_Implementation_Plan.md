@@ -145,13 +145,14 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 
 ### 🔹 PHASE 4: Evaluation Engine, Certification & System Hardening
 
-#### [ ] Day 16: Quiz Engine Architecture & Schema
-- [ ] Lesson subdocument mein `Quiz` schema integrate karna:
-  - `questions: [{ questionText, options: [string], correctOptionIndex, explanation }]`
-  - `passingScorePercentage` (e.g. 80%), `maxAttemptsAllowed`.
-- [ ] `models/QuizSubmission.js` schema banana (student answers, score, passed, attemptNumber).
-- [ ] Instructor Curriculum Builder mein Quiz creation modal create karna.
-- [ ] *Verification*: Instructor multiple questions aur correct option save kar sake.
+#### [x] Day 16: Quiz Engine Architecture & Schema — COMPLETED
+- [x] Lesson subdocument (`backend/models/Course.js`) mein `Quiz` schema integrate kiya gaya:
+  - `questions: [{ questionId, questionText, options: [string], correctOptionIndex, explanation }]`
+  - `passingScorePercentage` (default `80%`), `maxAttemptsAllowed` (default `3`).
+- [x] `models/QuizSubmission.js` schema banaya gaya (`studentId`, `courseId`, `lessonId`, `answers`, `scorePercentage`, `correctCount`, `totalQuestions`, `passed`, `attemptNumber`, unique attempt index).
+- [x] Atomic quiz authoring endpoints & validation (`backend/utils/quizValidator.js`, `PUT /api/courses/:id/chapters/:chapterId/lessons/:lessonId/quiz` + inline `addLesson`/`updateLesson` + reorder preservation + answer-key redaction for students).
+- [x] Instructor Curriculum Builder (`frontend/src/components/QuizBuilderModal.jsx` + `CurriculumBuilder.jsx`) mein full Quiz Creation Modal add kiya gaya.
+- [x] *Verification*: Verified `day16.quizSchema.test.js` (`7/7` passed — multi-question save, validation guards, atomic update preserving siblings, aur answer-key redaction).
 
 #### [ ] Day 17: Interactive Student Quiz Experience
 - [ ] Classroom Viewport mein Quiz Interface:

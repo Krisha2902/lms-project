@@ -280,7 +280,8 @@ const getClassroomCourse = async (req, res) => {
                 order: les.order,
                 contentType: les.contentType || 'video',
                 durationMinutes: les.durationMinutes || 10,
-                isFreePreview: Boolean(les.isFreePreview)
+                isFreePreview: Boolean(les.isFreePreview),
+                quizQuestionCount: les.quiz?.questions?.length || 0
             }))
         }));
 

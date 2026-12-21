@@ -1,5 +1,61 @@
 const mongoose = require('mongoose');
 
+// Quiz Question Subdocument Schema (Embedded inside Quiz)
+const quizQuestionSchema = new mongoose.Schema(
+    {
+        questionId: {
+            type: String,
+            default: () => new mongoose.Types.ObjectId().toString()
+        },
+        questionText: {
+            type: String,
+            required: [true, 'Question text is required'],
+            trim: true
+        },
+        options: {
+            type: [String],
+            validate: {
+                validator: (arr) => Array.isArray(arr) && arr.length >= 2 && arr.length <= 6,
+                message: 'Each question must have between 2 and 6 answer options'
+            }
+        },
+        correctOptionIndex: {
+            type: Number,
+            required: [true, 'Correct option index is required'],
+            min: 0
+        },
+        explanation: {
+            type: String,
+            trim: true,
+            default: ''
+        }
+    },
+    { _id: false }
+);
+
+// Quiz Configuration Subdocument Schema (Embedded inside Lesson)
+const quizSchema = new mongoose.Schema(
+    {
+        passingScorePercentage: {
+            type: Number,
+            min: 1,
+            max: 100,
+            default: 80
+        },
+        maxAttemptsAllowed: {
+            type: Number,
+            min: 1,
+            max: 20,
+            default: 3
+        },
+        questions: {
+            type: [quizQuestionSchema],
+            default: []
+        }
+    },
+    { _id: false }
+);
+
 // Lesson Subdocument Schema
 const lessonSchema = new mongoose.Schema(
     {
@@ -29,6 +85,10 @@ const lessonSchema = new mongoose.Schema(
         textContent: {
             type: String,
             default: ''
+        },
+        quiz: {
+            type: quizSchema,
+            default: null
         },
         durationMinutes: {
             type: Number,
