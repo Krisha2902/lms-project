@@ -178,6 +178,25 @@
           }
         },
         {
+          "name": "Save Lesson Quiz Question Bank (Instructor Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passingScorePercentage\": 80,\n  \"maxAttemptsAllowed\": 3,\n  \"questions\": [\n    {\n      \"questionText\": \"Which middleware protects instructor routes?\",\n      \"options\": [\"protect + restrictTo\", \"cors\", \"express.json\"],\n      \"correctOptionIndex\": 0,\n      \"explanation\": \"protect verifies JWT and restrictTo enforces role checks.\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{sampleCourseId}}/chapters/ch_101/lessons/les_101/quiz",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{sampleCourseId}}", "chapters", "ch_101", "lessons", "les_101", "quiz"]
+            }
+          }
+        },
+        {
           "name": "Get Protected Lesson Content",
           "request": {
             "method": "GET",

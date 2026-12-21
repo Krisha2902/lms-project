@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { redactQuizAnswers } = require('./quizValidator');
 
 const DEFAULT_ASSET_TTL_SECONDS = 15 * 60; // 15 minutes
 
@@ -130,6 +131,7 @@ function redactCourseAssets(course) {
                       if (isPreview) {
                           return {
                               ...lesson,
+                              quiz: lesson.quiz ? redactQuizAnswers(lesson.quiz) : null,
                               isLocked: false
                           };
                       }
@@ -137,6 +139,7 @@ function redactCourseAssets(course) {
                           ...lesson,
                           videoUrl: null,
                           textContent: null,
+                          quiz: null,
                           isLocked: true
                       };
                   })

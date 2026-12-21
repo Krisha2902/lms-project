@@ -9,6 +9,7 @@ const {
     verifyLessonAssetToken,
     redactCourseAssets
 } = require('../utils/assetSigner');
+const { redactQuizAnswers } = require('../utils/quizValidator');
 
 // Get all published courses (public endpoint, lean & fast for < 200ms SLA)
 const getAllPublishedCourses = async (req, res) => {
@@ -361,6 +362,10 @@ const getLessonContent = async (req, res) => {
                 // Raw storage/provider URL is never exposed directly; clients consume playback.streamUrl
                 videoUrl: null,
                 textContent: targetLesson.textContent,
+                quiz:
+                    targetLesson.contentType === 'quiz' && targetLesson.quiz
+                        ? redactQuizAnswers(targetLesson.quiz)
+                        : null,
                 durationMinutes: targetLesson.durationMinutes,
                 isFreePreview: targetLesson.isFreePreview,
                 assetProtected: true,

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import QuizBuilderModal from './QuizBuilderModal';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -69,9 +70,29 @@ const SAMPLE_CURRICULUM = () =>
           title: 'Module 1 Checkpoint Quiz',
           contentType: 'quiz',
           videoUrl: '',
-          textContent: '5 multiple-choice questions covering architecture fundamentals.',
+          textContent: 'Checkpoint quiz covering core architecture and foundational tooling.',
           durationMinutes: 8,
-          isFreePreview: false
+          isFreePreview: false,
+          quiz: {
+            passingScorePercentage: 80,
+            maxAttemptsAllowed: 3,
+            questions: [
+              {
+                questionId: createId('q'),
+                questionText: 'Which command builds a Vite React bundle for production?',
+                options: ['npm run build', 'npm run dev', 'node server.js', 'git status'],
+                correctOptionIndex: 0,
+                explanation: 'npm run build invokes Vite production bundling.'
+              },
+              {
+                questionId: createId('q'),
+                questionText: 'What HTTP status code represents missing or invalid JWT authentication?',
+                options: ['200', '401', '404', '500'],
+                correctOptionIndex: 1,
+                explanation: '401 Unauthorized is returned when authentication credentials fail.'
+              }
+            ]
+          }
         }
       ]
     },
@@ -139,7 +160,27 @@ const SAMPLE_CURRICULUM = () =>
           videoUrl: '',
           textContent: 'Final evaluation quiz required to unlock your completion certificate.',
           durationMinutes: 15,
-          isFreePreview: false
+          isFreePreview: false,
+          quiz: {
+            passingScorePercentage: 80,
+            maxAttemptsAllowed: 3,
+            questions: [
+              {
+                questionId: createId('q'),
+                questionText: 'Which Mongoose feature ensures updates target a specific nested subdocument without modifying siblings?',
+                options: ['arrayFilters with $set', 'dropCollection', 'findAndDelete', 'populate'],
+                correctOptionIndex: 0,
+                explanation: 'arrayFilters lets $set pinpoint an exact nested lesson inside chapters.'
+              },
+              {
+                questionId: createId('q'),
+                questionText: 'Why does ProgressService use $addToSet for completedLessons?',
+                options: ['To delete old chapters', 'To prevent duplicate lesson completions', 'To bypass JWT checks', 'To sort courses alphabetically'],
+                correctOptionIndex: 1,
+                explanation: '$addToSet prevents duplicate completion entries even under concurrent calls.'
+              }
+            ]
+          }
         }
       ]
     }
@@ -151,7 +192,8 @@ const EMPTY_LESSON_FORM = {
   videoUrl: '',
   textContent: '',
   durationMinutes: 10,
-  isFreePreview: false
+  isFreePreview: false,
+  quiz: null
 };
 
 export default function CurriculumBuilder({
@@ -204,6 +246,10 @@ export default function CurriculumBuilder({
   const [lessonEditorTarget, setLessonEditorTarget] = useState(null); // { chapterId, lessonId: null | string }
   const [lessonForm, setLessonForm] = useState(EMPTY_LESSON_FORM);
   const [lessonError, setLessonError] = useState('');
+
+  // Day 16 Quiz Creation Modal state
+  const [quizModalTarget, setQuizModalTarget] = useState(null);
+  const [savingQuiz, setSavingQuiz] = useState(false);
 
   // Drag-and-drop tracking
   const [draggedChapterIdx, setDraggedChapterIdx] = useState(null);
@@ -406,9 +452,72 @@ export default function CurriculumBuilder({
       videoUrl: lesson.videoUrl || '',
       textContent: lesson.textContent || '',
       durationMinutes: lesson.durationMinutes ?? 10,
-      isFreePreview: Boolean(lesson.isFreePreview)
+      isFreePreview: Boolean(lesson.isFreePreview),
+      quiz: lesson.quiz || null
     });
     setLessonError('');
+  };
+
+  const openLessonQuizModal = (chapterId, lesson) => {
+    setQuizModalTarget({
+      mode: 'lesson',
+      chapterId,
+      lessonId: lesson.lessonId,
+      title: lesson.title,
+      quiz: lesson.quiz || null
+    });
+  };
+
+  const handleSaveQuizModal = async (quizPayload) => {
+    if (!quizModalTarget) return;
+
+    if (quizModalTarget.mode === 'form') {
+      setLessonForm((prev) => ({
+        ...prev,
+        contentType: 'quiz',
+        quiz: quizPayload
+      }));
+      setQuizModalTarget(null);
+      return;
+    }
+
+    const { chapterId, lessonId } = quizModalTarget;
+    if (isRemoteCourse) {
+      setSavingQuiz(true);
+      const res = await runRemoteMutation(() =>
+        api.put(`/courses/${courseId}/chapters/${chapterId}/lessons/${lessonId}/quiz`, quizPayload)
+      );
+      setSavingQuiz(false);
+      if (res?.data?.data?.chapters) {
+        setChapters(reindexChapters(res.data.data.chapters));
+        if (
+          lessonEditorTarget?.chapterId === chapterId &&
+          lessonEditorTarget?.lessonId === lessonId
+        ) {
+          setLessonForm((prev) => ({ ...prev, contentType: 'quiz', quiz: res.data.data.quiz || quizPayload }));
+        }
+        setQuizModalTarget(null);
+      }
+      return;
+    }
+
+    setChapters((prev) =>
+      reindexChapters(
+        prev.map((ch) =>
+          ch.chapterId === chapterId
+            ? {
+                ...ch,
+                lessons: (ch.lessons || []).map((les) =>
+                  les.lessonId === lessonId
+                    ? { ...les, contentType: 'quiz', quiz: quizPayload }
+                    : les
+                )
+              }
+            : ch
+        )
+      )
+    );
+    setQuizModalTarget(null);
   };
 
   const handleSaveLesson = async (e) => {
@@ -444,7 +553,10 @@ export default function CurriculumBuilder({
       videoUrl: lessonForm.contentType === 'video' ? lessonForm.videoUrl.trim() : '',
       textContent: lessonForm.contentType !== 'video' ? lessonForm.textContent.trim() : '',
       durationMinutes: parsedDuration,
-      isFreePreview: Boolean(lessonForm.isFreePreview)
+      isFreePreview: Boolean(lessonForm.isFreePreview),
+      ...(lessonForm.contentType === 'quiz' && lessonForm.quiz
+        ? { quiz: lessonForm.quiz }
+        : {})
     };
 
     if (isRemoteCourse) {
@@ -973,11 +1085,29 @@ export default function CurriculumBuilder({
                                     <span className="text-[11px] text-gray-400">
                                       {lesson.durationMinutes} min
                                       {lesson.videoUrl ? ` · ${lesson.videoUrl}` : ''}
+                                      {lesson.contentType === 'quiz'
+                                        ? lesson.quiz?.questions?.length
+                                          ? ` · ${lesson.quiz.questions.length} Questions (${
+                                              lesson.quiz.passingScorePercentage ?? 80
+                                            }% pass)`
+                                          : ' · Quiz bank empty'
+                                        : ''}
                                     </span>
                                   </div>
                                 </div>
 
                                 <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                                  {lesson.contentType === 'quiz' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openLessonQuizModal(chapter.chapterId, lesson)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-[#ede9fe] hover:bg-[#ddd6fe] text-[#6d28d9] text-[11px] font-bold mr-1 cursor-pointer transition-colors"
+                                    >
+                                      {lesson.quiz?.questions?.length
+                                        ? 'Edit Questions'
+                                        : '+ Build Quiz'}
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => moveLesson(chapter.chapterId, lIdx, -1)}
@@ -1024,6 +1154,13 @@ export default function CurriculumBuilder({
                                   lessonError={lessonError}
                                   onSubmit={handleSaveLesson}
                                   onCancel={() => setLessonEditorTarget(null)}
+                                  onOpenQuizModal={() =>
+                                    setQuizModalTarget({
+                                      mode: 'form',
+                                      title: lessonForm.title || 'Quiz Lesson',
+                                      quiz: lessonForm.quiz
+                                    })
+                                  }
                                 />
                               )}
                             </div>
@@ -1041,6 +1178,13 @@ export default function CurriculumBuilder({
                         lessonError={lessonError}
                         onSubmit={handleSaveLesson}
                         onCancel={() => setLessonEditorTarget(null)}
+                        onOpenQuizModal={() =>
+                          setQuizModalTarget({
+                            mode: 'form',
+                            title: lessonForm.title || 'New Module Quiz',
+                            quiz: lessonForm.quiz
+                          })
+                        }
                       />
                     )}
                   </div>
@@ -1049,6 +1193,16 @@ export default function CurriculumBuilder({
             );
           })}
         </div>
+      )}
+
+      {quizModalTarget && (
+        <QuizBuilderModal
+          lessonTitle={quizModalTarget.title}
+          initialQuiz={quizModalTarget.quiz}
+          saving={savingQuiz}
+          onSave={handleSaveQuizModal}
+          onClose={() => setQuizModalTarget(null)}
+        />
       )}
     </div>
   );
@@ -1060,7 +1214,8 @@ function LessonEditorForm({
   setLessonForm,
   lessonError,
   onSubmit,
-  onCancel
+  onCancel,
+  onOpenQuizModal
 }) {
   return (
     <form
@@ -1171,11 +1326,37 @@ function LessonEditorForm({
             onChange={(e) => setLessonForm((prev) => ({ ...prev, textContent: e.target.value }))}
             placeholder={
               lessonForm.contentType === 'quiz'
-                ? 'Describe quiz topics (question bank editor arrives in Day 16)...'
+                ? 'Describe quiz instructions and passing criteria...'
                 : 'Write lesson notes, code snippets, or summary...'
             }
             className="w-full rounded-xl border border-[#dce4d9] bg-white px-3.5 py-2 text-sm text-[#0f2317] focus:outline-none focus:border-[#0f2d1e]"
           />
+
+          {lessonForm.contentType === 'quiz' && onOpenQuizModal && (
+            <div className="mt-3 rounded-2xl border border-purple-200 bg-[#f6f3ff] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold text-[#5b21b6]">
+                  Quiz Question Bank ({lessonForm.quiz?.questions?.length || 0} Questions)
+                </p>
+                <p className="text-[11px] text-purple-700/80">
+                  {lessonForm.quiz?.questions?.length
+                    ? `Passing score: ${lessonForm.quiz.passingScorePercentage ?? 80}% · Max attempts: ${
+                        lessonForm.quiz.maxAttemptsAllowed ?? 3
+                      }`
+                    : 'Add multiple-choice questions, answer options, and explanations.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenQuizModal}
+                className="px-4 py-2 rounded-full bg-[#6d28d9] hover:bg-[#5b21b6] text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+              >
+                {lessonForm.quiz?.questions?.length
+                  ? 'Edit Question Bank'
+                  : '+ Open Quiz Builder'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
