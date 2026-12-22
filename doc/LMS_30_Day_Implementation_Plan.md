@@ -162,13 +162,13 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Pass hone par automatically `ProgressService` trigger hokar next lesson unlock karta hai (and `completeLesson` blocks direct bypass on quiz lessons until passed).
 - [x] *Verification*: Verified `day17.quizEvaluation.test.js` (`5/5` passed — `60%` fail keeps next lesson locked, `80%` pass unlocks & advances progress, max attempts `403` guard).
 
-#### [ ] Day 18: Certificate of Completion Generator
-- [ ] Certificate Engine:
-  - Jab `percentage === 100%`, system automatically immutable `Certificate` record create kare with unique `certificateId` (UUID/Hash).
-- [ ] Certificate Viewer UI:
-  - Elegant printable/downloadable certificate design with student name, course title, completion date, and verification hash.
-  - Print CSS aur PDF download trigger.
-- [ ] *Verification*: 100% progress hit karte hi "Claim Certificate" button active ho aur certificate render ho.
+#### [x] Day 18: Certificate of Completion Generator — COMPLETED
+- [x] Certificate Engine (`backend/models/Certificate.js`, `backend/services/CertificateService.js`, `backend/controllers/certificateController.js`, `backend/routes/certificateRoutes.js`):
+  - Jab `percentage === 100%`, `ProgressService` automatically immutable `Certificate` record create karta hai with unique `LUMA-XXXXXX-XXXXXX` ID aur SHA-256 `verificationHash`.
+  - Endpoints: `POST /api/certificates/claim/:courseId`, `GET /api/certificates/course/:courseId`, `GET /api/certificates/my`, aur public `GET /api/certificates/verify/:certificateId`.
+- [x] Certificate Viewer UI (`frontend/src/components/CertificateModal.jsx`, `@media print` CSS in `index.css`, wired into `ClassroomPage.jsx` & `StudentDashboardPage.jsx`):
+  - Printable/Downloadable Luma credential design with Student Name, Course Title, Instructor Name, Completion Date, Certificate ID copy, and Verification Hash + Print / Save-as-PDF trigger.
+- [x] *Verification*: Verified `day18.certificate.test.js` (`5/5` passed — `403` before `100%`, auto-issuance at `100%`, immutable re-claim, public verification, aur `< 200ms` latency).
 
 #### [ ] Day 19: Global Exception Handling & Error Boundaries
 - [ ] React Error Boundaries add karna classroom aur video viewport ke around.

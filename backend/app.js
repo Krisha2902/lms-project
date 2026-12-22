@@ -7,6 +7,7 @@ const enrollmentRoutes = require('./routes/enrollmentRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const quizRoutes = require('./routes/quizRoutes');
+const certificateRoutes = require('./routes/certificateRoutes');
 const { sendError } = require('./utils/apiResponse');
 
 const app = express();
@@ -31,6 +32,7 @@ app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/quizzes', quizRoutes);
+app.use('/api/certificates', certificateRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

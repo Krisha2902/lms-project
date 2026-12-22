@@ -402,6 +402,51 @@
           }
         }
       ]
+    },
+    {
+      "name": "Certificates API",
+      "item": [
+        {
+          "name": "Claim / Get Course Certificate",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certificates/claim/{{sampleCourseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "certificates", "claim", "{{sampleCourseId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get My Earned Certificates",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certificates/my",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "certificates", "my"]
+            }
+          }
+        },
+        {
+          "name": "Verify Public Certificate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/certificates/verify/{{sampleCertificateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "certificates", "verify", "{{sampleCertificateId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }

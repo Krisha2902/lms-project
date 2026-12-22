@@ -3,6 +3,7 @@ const Progress = require('../models/Progress');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
 const QuizSubmission = require('../models/QuizSubmission');
+const { canRunCertificateQueries, issueCertificateForCourse } = require('./CertificateService');
 
 /**
  * Flatten a course's chapters and lessons into strict sequential order.
@@ -248,10 +249,26 @@ async function completeLesson({ user, courseId, lessonId, quizPassedVerified = f
         );
     }
 
+    // Automatically generate immutable Certificate of Completion at 100%
+    let issuedCertificate = null;
+    if (isCompleted && canRunCertificateQueries()) {
+        try {
+            const certResult = await issueCertificateForCourse({
+                user,
+                courseId,
+                forceVerifiedComplete: true
+            });
+            issuedCertificate = certResult?.certificate || null;
+        } catch {
+            // Do not block progress completion response if certificate hook is unavailable
+        }
+    }
+
     return {
         alreadyCompleted,
         nextLessonId: nextIncomplete ? nextIncomplete.lessonId : null,
-        progress: formatProgressPayload(progressDoc, totalLessons)
+        progress: formatProgressPayload(progressDoc, totalLessons),
+        certificate: issuedCertificate
     };
 }
 

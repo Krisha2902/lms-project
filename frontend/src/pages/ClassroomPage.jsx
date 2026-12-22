@@ -4,6 +4,7 @@ import api from '../services/api';
 import VideoPlayerViewport from '../components/VideoPlayerViewport';
 import ArticleReaderViewport from '../components/ArticleReaderViewport';
 import QuizPlayerViewport from '../components/QuizPlayerViewport';
+import CertificateModal from '../components/CertificateModal';
 import {
   SparkleIcon,
   PlayIcon,
@@ -16,7 +17,8 @@ import {
   ClockIcon,
   PanelLeftIcon,
   XIcon,
-  ArrowRightIcon
+  ArrowRightIcon,
+  AwardIcon
 } from '../components/Icons';
 
 async function syncLessonCompletionRequest(courseId, lessonId) {
@@ -60,6 +62,10 @@ export default function ClassroomPage() {
   const [syncStatus, setSyncStatus] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
   const [lastSyncMs, setLastSyncMs] = useState(null);
   const [resumedBanner, setResumedBanner] = useState('');
+  const [certificate, setCertificate] = useState(null);
+  const [certModalOpen, setCertModalOpen] = useState(false);
+  const [certLoading, setCertLoading] = useState(false);
+  const [certError, setCertError] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -86,11 +92,32 @@ export default function ClassroomPage() {
       });
       setSyncStatus('synced');
     }
+    if (quizPayload?.certificate) {
+      setCertificate(quizPayload.certificate);
+    }
     showToast(
       quizPayload?.progress?.isCompleted
         ? 'Quiz passed! Course 100% completed!'
         : 'Quiz passed! Next lesson unlocked.'
     );
+  };
+
+  const handleClaimCertificate = async () => {
+    setCertModalOpen(true);
+    setCertError('');
+    if (certificate) return;
+
+    setCertLoading(true);
+    try {
+      const res = await api.post(`/certificates/claim/${courseId}`);
+      setCertificate(res.data?.data?.certificate || null);
+    } catch (err) {
+      setCertError(
+        err.response?.data?.message || 'Could not claim certificate. Ensure progress is 100%.'
+      );
+    } finally {
+      setCertLoading(false);
+    }
   };
 
   // Client-side Optimistic UI + Background Real-Time Sync (< 150ms target)
@@ -148,6 +175,9 @@ export default function ClassroomPage() {
           percentage: payload.progress.percentage ?? optimisticPct,
           isCompleted: Boolean(payload.progress.isCompleted)
         });
+      }
+      if (payload.certificate) {
+        setCertificate(payload.certificate);
       }
       setSyncStatus('synced');
     } catch (err) {
@@ -571,6 +601,19 @@ export default function ClassroomPage() {
           <span className="sm:hidden text-xs font-bold text-[#c3f53c]">
             {progress.percentage || 0}%
           </span>
+          {(progress.isCompleted || progress.percentage === 100) && (
+            <button
+              type="button"
+              onClick={handleClaimCertificate}
+              className="px-3.5 py-1.5 rounded-full bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+            >
+              <AwardIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {certificate ? 'View Certificate' : 'Claim Certificate'}
+              </span>
+              <span className="sm:hidden">Cert</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -610,6 +653,32 @@ export default function ClassroomPage() {
               </div>
             ) : (
               <>
+                {(progress.isCompleted || progress.percentage === 100) && (
+                  <div className="rounded-3xl bg-[#0f2d1e] text-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md border border-emerald-700/40">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-[#c3f53c] text-[#0f2d1e] flex items-center justify-center shrink-0">
+                        <AwardIcon className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#c3f53c] block">
+                          100% Course Completed
+                        </span>
+                        <h3 className="text-sm sm:text-base font-extrabold">
+                          Your verified Certificate of Completion is ready to claim.
+                        </h3>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClaimCertificate}
+                      className="px-5 py-2.5 rounded-full bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                    >
+                      <AwardIcon className="w-4 h-4" />
+                      <span>{certificate ? 'View Certificate' : 'Claim Certificate'}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Lesson Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -765,6 +834,15 @@ export default function ClassroomPage() {
           </div>
         </main>
       </div>
+
+      {certModalOpen && (
+        <CertificateModal
+          certificate={certificate}
+          loading={certLoading}
+          error={certError}
+          onClose={() => setCertModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
