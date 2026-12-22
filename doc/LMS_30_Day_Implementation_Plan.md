@@ -170,12 +170,12 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
   - Printable/Downloadable Luma credential design with Student Name, Course Title, Instructor Name, Completion Date, Certificate ID copy, and Verification Hash + Print / Save-as-PDF trigger.
 - [x] *Verification*: Verified `day18.certificate.test.js` (`5/5` passed — `403` before `100%`, auto-issuance at `100%`, immutable re-claim, public verification, aur `< 200ms` latency).
 
-#### [ ] Day 19: Global Exception Handling & Error Boundaries
-- [ ] React Error Boundaries add karna classroom aur video viewport ke around.
-- [ ] Backend Global Error Handler:
-  - Mongoose validation errors, cast errors, duplicate key error (11000), JWT expiry clean handle karna.
-- [ ] Input sanitization (`xss-clean` / DOMPurify) and rate limiting configure karna.
-- [ ] *Verification*: Malformed IDs aur invalid inputs bhejne par server crash na ho, clean error response de.
+#### [x] Day 19: Global Exception Handling & Error Boundaries — COMPLETED
+- [x] React Error Boundaries (`frontend/src/components/ErrorBoundary.jsx`) add kiye gaye `App.jsx` (global + `/learn/:courseId` route) aur `ClassroomPage.jsx` ke Video/Article/Quiz viewport ke around with auto-reset on lesson switch.
+- [x] Backend Global Error Handler (`backend/middleware/errorHandler.js` & `server.js` process guards):
+  - Mongoose `ValidationError` (`400`), `CastError` (`400`), duplicate key `11000` (`409`), `JsonWebTokenError`/`TokenExpiredError` (`401`), aur malformed JSON (`400`) cleanly handle kiye gaye.
+- [x] Input sanitization & rate limiting (`backend/middleware/security.js` mounted in `app.js`): XSS/NoSQL `$` operator sanitizer (`sanitizeRequest`), security headers (`X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`, `Referrer-Policy`), aur sliding-window API/Auth rate limiter (`429`).
+- [x] *Verification*: Verified `day19.hardening.test.js` (`5/5` passed — malformed IDs clean `400`, XSS/$ injection stripped, global error normalization, aur `429` burst rate-limiting).
 
 #### [ ] Day 20: Performance Audit & Core 20-Day Baseline Milestone
 - [ ] Load & latency testing on key endpoints:

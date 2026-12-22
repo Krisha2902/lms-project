@@ -8,13 +8,35 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const quizRoutes = require('./routes/quizRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
-const { sendError } = require('./utils/apiResponse');
+const {
+    securityHeaders,
+    sanitizeRequest,
+    createRateLimiter
+} = require('./middleware/security');
+const { notFoundHandler, globalErrorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// Global Middlewares
+// Global Security, Parsing, Sanitization & Rate-Limiting Middlewares
+app.use(securityHeaders);
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
+app.use(sanitizeRequest);
+
+const apiRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 300,
+    keyPrefix: 'api'
+});
+
+const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 60,
+    keyPrefix: 'auth',
+    message: 'Too many authentication attempts. Please wait a few minutes and try again.'
+});
+
+app.use('/api', apiRateLimiter);
 
 // Base Health Check
 app.get('/', (req, res) => {
@@ -26,7 +48,7 @@ app.get('/', (req, res) => {
 });
 
 // Mount Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRateLimiter, authRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
@@ -34,15 +56,8 @@ app.use('/api/progress', progressRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/certificates', certificateRoutes);
 
-// 404 Route Handler
-app.use((req, res) => {
-    sendError(res, 404, `Route not found: ${req.originalUrl}`);
-});
-
-// Global Error Handler
-app.use((err, req, res, next) => {
-    console.error('Unhandled Error:', err);
-    sendError(res, err.statusCode || 500, err.message || 'Internal Server Error', err);
-});
+// 404 & Global Exception Handlers
+app.use(notFoundHandler);
+app.use(globalErrorHandler);
 
 module.exports = app;
