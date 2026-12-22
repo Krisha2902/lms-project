@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/useAuth';
+import CertificateModal from '../components/CertificateModal';
 import {
   SparkleIcon,
   ArrowRightIcon,
@@ -9,7 +10,8 @@ import {
   BookIcon,
   ClockIcon,
   CheckIcon,
-  GlobeIcon
+  GlobeIcon,
+  AwardIcon
 } from '../components/Icons';
 
 export default function StudentDashboardPage() {
@@ -21,6 +23,10 @@ export default function StudentDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [enrollingId, setEnrollingId] = useState(null);
+  const [certModalOpen, setCertModalOpen] = useState(false);
+  const [activeCertificate, setActiveCertificate] = useState(null);
+  const [certLoading, setCertLoading] = useState(false);
+  const [certError, setCertError] = useState('');
   const [toast, setToast] = useState('');
 
   const showToast = (msg) => {
@@ -69,6 +75,23 @@ export default function StudentDashboardPage() {
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleOpenCertificate = async (targetCourseId) => {
+    setCertModalOpen(true);
+    setActiveCertificate(null);
+    setCertError('');
+    setCertLoading(true);
+    try {
+      const res = await api.post(`/certificates/claim/${targetCourseId}`);
+      setActiveCertificate(res.data?.data?.certificate || null);
+    } catch (err) {
+      setCertError(
+        err.response?.data?.message || 'Unable to load certificate for this course.'
+      );
+    } finally {
+      setCertLoading(false);
+    }
   };
 
   const firstName = user?.name ? user.name.trim().split(' ')[0] : 'Learner';
@@ -245,7 +268,17 @@ export default function StudentDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="shrink-0">
+                    <div className="shrink-0 flex flex-wrap items-center gap-3">
+                      {recentlyAccessed.progress?.isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCertificate(recentlyAccessed.courseId._id)}
+                          className="bg-white/15 hover:bg-white/25 text-white font-bold text-sm px-5 py-3.5 rounded-full inline-flex items-center gap-2 transition-all cursor-pointer"
+                        >
+                          <AwardIcon className="w-4 h-4 text-[#c3f53c]" />
+                          <span>Claim Certificate</span>
+                        </button>
+                      )}
                       <Link
                         to={
                           recentlyAccessed.progress?.resumeLessonId
@@ -357,7 +390,17 @@ export default function StudentDashboardPage() {
                             </div>
                           </div>
 
-                          <div className="px-5 pb-5 pt-2">
+                          <div className="px-5 pb-5 pt-2 space-y-2">
+                            {item.progress?.isCompleted && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCertificate(course._id)}
+                                className="w-full bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] text-xs sm:text-sm font-extrabold py-2.5 px-4 rounded-full flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              >
+                                <AwardIcon className="w-4 h-4" />
+                                <span>Claim Certificate</span>
+                              </button>
+                            )}
                             <Link
                               to={
                                 item.progress?.resumeLessonId
@@ -460,6 +503,15 @@ export default function StudentDashboardPage() {
           )}
         </section>
       </main>
+
+      {certModalOpen && (
+        <CertificateModal
+          certificate={activeCertificate}
+          loading={certLoading}
+          error={certError}
+          onClose={() => setCertModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
