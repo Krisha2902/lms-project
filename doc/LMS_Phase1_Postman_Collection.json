@@ -364,6 +364,44 @@
           }
         }
       ]
+    },
+    {
+      "name": "Quizzes API",
+      "item": [
+        {
+          "name": "Submit Quiz Attempt (Server-Side Evaluation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    { \"questionId\": \"q_1\", \"selectedOptionIndex\": 0 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{sampleCourseId}}/lessons/les_101/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "quizzes", "{{sampleCourseId}}", "lessons", "les_101", "submit"]
+            }
+          }
+        },
+        {
+          "name": "Get Quiz Attempt Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/quizzes/{{sampleCourseId}}/lessons/les_101/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "quizzes", "{{sampleCourseId}}", "lessons", "les_101", "status"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
