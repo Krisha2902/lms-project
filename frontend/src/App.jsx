@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
@@ -16,28 +17,37 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
+        <ErrorBoundary
+          fallbackTitle="Application Recovery"
+          fallbackMessage="An unexpected UI error occurred. Click Try Again or return to your dashboard."
+        >
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
 
-          {/* Protected Student Learning Environment Routes */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
-                <StudentDashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/learn/:courseId"
-            element={
-              <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
-                <ClassroomPage />
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected Student Learning Environment Routes */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+                  <StudentDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/learn/:courseId"
+              element={
+                <ProtectedRoute allowedRoles={['student', 'instructor', 'admin']}>
+                  <ErrorBoundary
+                    fallbackTitle="Classroom Workspace Error"
+                    fallbackMessage="The classroom encountered an unexpected issue. Click Try Again to reload your session."
+                  >
+                    <ClassroomPage />
+                  </ErrorBoundary>
+                </ProtectedRoute>
+              }
+            />
 
           {/* Protected Instructor Portal Routes */}
           <Route
@@ -73,8 +83,9 @@ export default function App() {
             }
           />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   );

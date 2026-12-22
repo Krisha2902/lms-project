@@ -5,6 +5,7 @@ import VideoPlayerViewport from '../components/VideoPlayerViewport';
 import ArticleReaderViewport from '../components/ArticleReaderViewport';
 import QuizPlayerViewport from '../components/QuizPlayerViewport';
 import CertificateModal from '../components/CertificateModal';
+import ErrorBoundary from '../components/ErrorBoundary';
 import {
   SparkleIcon,
   PlayIcon,
@@ -715,50 +716,57 @@ export default function ClassroomPage() {
                   </div>
                 </div>
 
-                {/* Dynamic Content Stage */}
+                {/* Dynamic Content Stage Protected by ErrorBoundary */}
                 <div className="bg-white rounded-3xl border border-[#e8efe6] overflow-hidden shadow-sm">
-                  {contentLoading ? (
-                    <div className="h-72 sm:h-96 flex items-center justify-center bg-[#0c251b] text-white">
-                      <div className="text-center">
-                        <div className="w-8 h-8 rounded-full border-3 border-white/20 border-t-[#c3f53c] animate-spin mx-auto mb-3"></div>
-                        <p className="text-xs text-emerald-200">Loading lesson content...</p>
+                  <ErrorBoundary
+                    compact
+                    resetKey={activeLessonId}
+                    fallbackTitle="Content Viewport Error"
+                    fallbackMessage="This lesson viewport encountered an unexpected error. Switch lessons or click Try Again."
+                  >
+                    {contentLoading ? (
+                      <div className="h-72 sm:h-96 flex items-center justify-center bg-[#0c251b] text-white">
+                        <div className="text-center">
+                          <div className="w-8 h-8 rounded-full border-3 border-white/20 border-t-[#c3f53c] animate-spin mx-auto mb-3"></div>
+                          <p className="text-xs text-emerald-200">Loading lesson content...</p>
+                        </div>
                       </div>
-                    </div>
-                  ) : activeLessonMeta.contentType === 'video' ? (
-                    <VideoPlayerViewport
-                      key={activeLessonId}
-                      videoUrl={activeLessonContent?.lesson?.videoUrl || ''}
-                      playback={activeLessonContent?.lesson?.playback || null}
-                      title={activeLessonMeta.title}
-                      theaterMode={theaterMode}
-                      onToggleTheater={handleToggleTheater}
-                    />
-                  ) : activeLessonMeta.contentType === 'article' ? (
-                    <ArticleReaderViewport
-                      key={activeLessonId}
-                      title={activeLessonMeta.title}
-                      content={activeLessonContent?.lesson?.textContent || ''}
-                      durationMinutes={activeLessonMeta.durationMinutes}
-                    />
-                  ) : (
-                    <QuizPlayerViewport
-                      key={activeLessonId}
-                      courseId={courseId}
-                      lessonId={activeLessonId}
-                      title={activeLessonMeta.title}
-                      instructions={activeLessonContent?.lesson?.textContent || ''}
-                      quiz={activeLessonContent?.lesson?.quiz || null}
-                      isAlreadyCompleted={completedSet.has(activeLessonId)}
-                      hasNextLesson={Boolean(nextLesson)}
-                      onQuizPassed={handleQuizPassed}
-                      onContinueNext={() => {
-                        if (!nextLesson) return;
-                        setActiveLessonId(nextLesson.lessonId);
-                        setResumedBanner('');
-                        syncCurrentLessonCursor(nextLesson.lessonId);
-                      }}
-                    />
-                  )}
+                    ) : activeLessonMeta.contentType === 'video' ? (
+                      <VideoPlayerViewport
+                        key={activeLessonId}
+                        videoUrl={activeLessonContent?.lesson?.videoUrl || ''}
+                        playback={activeLessonContent?.lesson?.playback || null}
+                        title={activeLessonMeta.title}
+                        theaterMode={theaterMode}
+                        onToggleTheater={handleToggleTheater}
+                      />
+                    ) : activeLessonMeta.contentType === 'article' ? (
+                      <ArticleReaderViewport
+                        key={activeLessonId}
+                        title={activeLessonMeta.title}
+                        content={activeLessonContent?.lesson?.textContent || ''}
+                        durationMinutes={activeLessonMeta.durationMinutes}
+                      />
+                    ) : (
+                      <QuizPlayerViewport
+                        key={activeLessonId}
+                        courseId={courseId}
+                        lessonId={activeLessonId}
+                        title={activeLessonMeta.title}
+                        instructions={activeLessonContent?.lesson?.textContent || ''}
+                        quiz={activeLessonContent?.lesson?.quiz || null}
+                        isAlreadyCompleted={completedSet.has(activeLessonId)}
+                        hasNextLesson={Boolean(nextLesson)}
+                        onQuizPassed={handleQuizPassed}
+                        onContinueNext={() => {
+                          if (!nextLesson) return;
+                          setActiveLessonId(nextLesson.lessonId);
+                          setResumedBanner('');
+                          syncCurrentLessonCursor(nextLesson.lessonId);
+                        }}
+                      />
+                    )}
+                  </ErrorBoundary>
                 </div>
 
                 {/* Bottom Lesson Stepper Bar */}
