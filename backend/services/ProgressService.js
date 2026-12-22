@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Progress = require('../models/Progress');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
+const QuizSubmission = require('../models/QuizSubmission');
 
 /**
  * Flatten a course's chapters and lessons into strict sequential order.
@@ -22,7 +23,11 @@ function flattenCourseLessons(course) {
                 title: les.title,
                 contentType: les.contentType,
                 chapterId: ch.chapterId,
-                chapterTitle: ch.title
+                chapterTitle: ch.title,
+                hasQuizQuestions:
+                    les.contentType === 'quiz' &&
+                    Array.isArray(les.quiz?.questions) &&
+                    les.quiz.questions.length > 0
             });
         }
     }
@@ -75,7 +80,7 @@ function serviceError(statusCode, message, extra = {}) {
  * 3. Atomically appends lesson via $addToSet without duplicate counts
  * 4. Recalculates percentage = Math.round((completed / total) * 100) & syncs completion state
  */
-async function completeLesson({ user, courseId, lessonId }) {
+async function completeLesson({ user, courseId, lessonId, quizPassedVerified = false }) {
     if (!mongoose.Types.ObjectId.isValid(courseId)) {
         throw serviceError(400, 'Invalid course ID format');
     }
@@ -159,6 +164,23 @@ async function completeLesson({ user, courseId, lessonId }) {
     }
 
     const alreadyCompleted = completedSet.has(cleanLessonId);
+
+    // Enforce quiz pass gate if this lesson has configured quiz questions
+    if (!isOwnerOrAdmin && !alreadyCompleted && targetLesson.hasQuizQuestions && !quizPassedVerified) {
+        const passedSub = await QuizSubmission.findOne({
+            studentId,
+            courseId,
+            lessonId: cleanLessonId,
+            passed: true
+        }).lean();
+
+        if (!passedSub) {
+            throw serviceError(
+                403,
+                'Quiz not passed: Pass the module assessment quiz before marking this lesson complete'
+            );
+        }
+    }
 
     // Atomic $addToSet update guarded so concurrent requests cannot insert duplicate lessonIds
     if (!alreadyCompleted) {

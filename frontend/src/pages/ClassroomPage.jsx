@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import VideoPlayerViewport from '../components/VideoPlayerViewport';
 import ArticleReaderViewport from '../components/ArticleReaderViewport';
+import QuizPlayerViewport from '../components/QuizPlayerViewport';
 import {
   SparkleIcon,
   PlayIcon,
@@ -72,6 +73,24 @@ export default function ClassroomPage() {
     setSearchParams({ lesson: lessonId }, { replace: true });
     setProgress((prev) => ({ ...prev, currentLessonId: lessonId }));
     api.patch('/progress/current-lesson', { courseId, lessonId }).catch(() => {});
+  };
+
+  const handleQuizPassed = (quizPayload) => {
+    if (quizPayload?.progress) {
+      setProgress({
+        completedLessonIds: quizPayload.progress.completedLessonIds || [],
+        currentLessonId: quizPayload.progress.currentLessonId || activeLessonId,
+        resumeLessonId: quizPayload.progress.currentLessonId || activeLessonId,
+        percentage: quizPayload.progress.percentage ?? 0,
+        isCompleted: Boolean(quizPayload.progress.isCompleted)
+      });
+      setSyncStatus('synced');
+    }
+    showToast(
+      quizPayload?.progress?.isCompleted
+        ? 'Quiz passed! Course 100% completed!'
+        : 'Quiz passed! Next lesson unlocked.'
+    );
   };
 
   // Client-side Optimistic UI + Background Real-Time Sync (< 150ms target)
@@ -653,18 +672,23 @@ export default function ClassroomPage() {
                       durationMinutes={activeLessonMeta.durationMinutes}
                     />
                   ) : (
-                    <div className="p-8 sm:p-12 text-center bg-[#f9fcf6]">
-                      <div className="w-12 h-12 rounded-2xl bg-[#ede9fe] text-[#7c3aed] flex items-center justify-center mx-auto mb-4">
-                        <HelpCircleIcon className="w-6 h-6" />
-                      </div>
-                      <h3 className="text-lg font-bold text-[#0f2317] mb-2">
-                        Module Assessment Quiz
-                      </h3>
-                      <p className="text-sm text-[#55695b] max-w-md mx-auto">
-                        {activeLessonContent?.lesson?.textContent ||
-                          'Interactive multiple-choice quiz evaluation engine will launch here in Day 16–17.'}
-                      </p>
-                    </div>
+                    <QuizPlayerViewport
+                      key={activeLessonId}
+                      courseId={courseId}
+                      lessonId={activeLessonId}
+                      title={activeLessonMeta.title}
+                      instructions={activeLessonContent?.lesson?.textContent || ''}
+                      quiz={activeLessonContent?.lesson?.quiz || null}
+                      isAlreadyCompleted={completedSet.has(activeLessonId)}
+                      hasNextLesson={Boolean(nextLesson)}
+                      onQuizPassed={handleQuizPassed}
+                      onContinueNext={() => {
+                        if (!nextLesson) return;
+                        setActiveLessonId(nextLesson.lessonId);
+                        setResumedBanner('');
+                        syncCurrentLessonCursor(nextLesson.lessonId);
+                      }}
+                    />
                   )}
                 </div>
 
@@ -693,6 +717,11 @@ export default function ClassroomPage() {
                       <span className="px-4 py-2 rounded-full bg-[#eaf7e2] border border-[#c8e7b5] text-[#14532d] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
                         <CheckIcon className="w-4 h-4" />
                         <span>Completed</span>
+                      </span>
+                    ) : activeLessonMeta.contentType === 'quiz' &&
+                      (activeLessonContent?.lesson?.quiz?.questions?.length || 0) > 0 ? (
+                      <span className="px-4 py-2 rounded-full bg-[#ede9fe] text-[#6d28d9] text-xs font-bold">
+                        Pass Quiz to Complete
                       </span>
                     ) : (
                       <button

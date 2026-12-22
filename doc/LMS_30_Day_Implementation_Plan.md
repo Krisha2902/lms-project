@@ -154,13 +154,13 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Instructor Curriculum Builder (`frontend/src/components/QuizBuilderModal.jsx` + `CurriculumBuilder.jsx`) mein full Quiz Creation Modal add kiya gaya.
 - [x] *Verification*: Verified `day16.quizSchema.test.js` (`7/7` passed — multi-question save, validation guards, atomic update preserving siblings, aur answer-key redaction).
 
-#### [ ] Day 17: Interactive Student Quiz Experience
-- [ ] Classroom Viewport mein Quiz Interface:
-  - Question stepper with radio buttons.
-  - Submit button triggering server-side evaluation (correct answers client par leak nahi hote).
-  - Results card: Score percentage, Pass/Fail badge, explanation review for wrong questions.
-- [ ] Pass hone par automatically `ProgressService` trigger hokar next lesson unlock karega.
-- [ ] *Verification*: 80% se kam score par fail ho aur next lesson locked rahe; pass hone par unlock ho.
+#### [x] Day 17: Interactive Student Quiz Experience — COMPLETED
+- [x] Classroom Viewport (`frontend/src/components/QuizPlayerViewport.jsx` + `ClassroomPage.jsx`) mein full Quiz Interface:
+  - Question stepper pills with radio buttons and progress indicator.
+  - Server-side evaluation endpoint `POST /api/quizzes/:courseId/lessons/:lessonId/submit` + `GET /api/quizzes/:courseId/lessons/:lessonId/status` (`backend/controllers/quizController.js`, `routes/quizRoutes.js`, correct answer keys never leak to client).
+  - Results card: Score percentage, Pass/Fail badge, attempts tracking, aur explanation review for wrong questions.
+- [x] Pass hone par automatically `ProgressService` trigger hokar next lesson unlock karta hai (and `completeLesson` blocks direct bypass on quiz lessons until passed).
+- [x] *Verification*: Verified `day17.quizEvaluation.test.js` (`5/5` passed — `60%` fail keeps next lesson locked, `80%` pass unlocks & advances progress, max attempts `403` guard).
 
 #### [ ] Day 18: Certificate of Completion Generator
 - [ ] Certificate Engine:
