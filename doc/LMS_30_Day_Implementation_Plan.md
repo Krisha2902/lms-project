@@ -177,23 +177,23 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] Input sanitization & rate limiting (`backend/middleware/security.js` mounted in `app.js`): XSS/NoSQL `$` operator sanitizer (`sanitizeRequest`), security headers (`X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`, `Referrer-Policy`), aur sliding-window API/Auth rate limiter (`429`).
 - [x] *Verification*: Verified `day19.hardening.test.js` (`5/5` passed — malformed IDs clean `400`, XSS/$ injection stripped, global error normalization, aur `429` burst rate-limiting).
 
-#### [ ] Day 20: Performance Audit & Core 20-Day Baseline Milestone
-- [ ] Load & latency testing on key endpoints:
+#### [x] Day 20: Performance Audit & Core 20-Day Baseline Milestone — COMPLETED
+- [x] Load & latency benchmark suite (`backend/tests/day20.performanceAudit.test.js`) running 25 requests each on:
   - `GET /api/courses/:slug`
   - `POST /api/progress/complete-lesson`
   - `GET /api/enrollments/my-courses`
-- [ ] Ensure all target endpoints resolve in **< 200ms**.
-- [ ] Realistic multi-chapter sample course data seed karna.
-- [ ] Git release candidate tag `v1.0.0-core-release`.
+- [x] Verified P95 & Max response latency well under **< 200ms** target SLA.
+- [x] Realistic multi-chapter sample course seeder (`backend/seeds/seedCoreData.js` + `npm run seed`): 3 published multi-chapter courses (`Modern Frontend Foundations`, `UI Design Systems That Scale`, `Product Strategy & Growth`), demo instructor/student accounts, progress states, quiz submission, and issued certificate.
+- [x] Core 20-day baseline ready for Git release candidate tag `v1.0.0-core-release`.
 
 ---
 
-### 🔹 PHASE 5: Advanced 10-Day Industry Extensions (Extra Polish)
+### 🔹 PHASE 5: Advanced 10-Day Industry Extensions (AI/ML + Real-Time Polish)
 
-#### [ ] Day 21: Lesson-Specific Q&A Discussion Forum
-- [ ] Schema `DiscussionThread` (`courseId`, `lessonId`, `studentId`, `title`, `content`, `videoTimestamp`, `upvotes`).
-- [ ] Slide-over Q&A drawer beside video player with timestamped questions (*"At 02:45, what does this mean?"*).
-- [ ] Threaded replies and instructor verified answer badges.
+#### [ ] Day 21: Lesson Q&A, "Ask Luma AI" RAG Tutor & AI Quiz Auto-Generator
+- [ ] Schema `DiscussionThread` (`courseId`, `lessonId`, `studentId`, `title`, `content`, `videoTimestamp`, `upvotes`) with threaded replies and instructor verified badges.
+- [ ] **Context-Aware "Ask Luma AI" Tutor (RAG):** Slide-over AI drawer grounded strictly in the active course/lesson `textContent` and notes to explain concepts & debug code step-by-step.
+- [ ] **1-Click Instructor AI Quiz Generator:** Inside `QuizBuilderModal`, paste lesson notes/transcript to auto-generate structured MCQs (`questionText`, `options`, `correctOptionIndex`, `explanation`) compatible with `Course` quiz schema.
 
 #### [ ] Day 22: Timestamped Private Notes & Export
 - [ ] Schema `StudentNote` (`studentId`, `courseId`, `lessonId`, `videoTimestamp`, `noteContent`).
@@ -201,15 +201,15 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [ ] Note click karne par video directly us recorded timestamp par seek ho.
 - [ ] "Export Notes as PDF / Markdown" feature.
 
-#### [ ] Day 23: Announcements & Real-Time Notification Bell
+#### [ ] Day 23: Real-Time `Socket.io` Notifications, Live Presence & Announcements
 - [ ] Schema `Announcement` (instructor broadcast message to all enrolled students).
-- [ ] Notification Bell dropdown in navbar (quiz results, certificate earned, course updates).
-- [ ] Unread count badge and mark-as-read toggle.
+- [ ] **`Socket.io` Real-Time Sync:** Live classroom active learner count (*"X learners studying this module"*), instant Q&A upvote/reply updates, and real-time toast alerts when announcements/grades publish.
+- [ ] Notification Bell dropdown in navbar (quiz results, certificate earned, announcements) with unread badge & mark-as-read toggle.
 
-#### [ ] Day 24: Instructor Drop-off Funnel Heatmaps & Quiz Analytics
-- [ ] Visual drop-off funnel chart showing chapter-by-chapter student retention.
+#### [ ] Day 24: Drop-off Heatmaps, Quiz Difficulty & ML Student Dropout Risk Predictor
+- [ ] Visual drop-off funnel chart showing chapter-by-chapter student retention & average time-spent telemetry.
 - [ ] Quiz Difficulty Index: Analytics highlighting questions with failure rates > 50%.
-- [ ] Student average time-spent analytics.
+- [ ] **ML Dropout Risk Predictor (`scikit-learn` / telemetry scoring):** Uses `Enrollment.lastAccessedAt` inactivity gap, `Progress.percentage`, and `QuizSubmission` scores to flag **"At-Risk Learners"** (`High` / `Medium` / `Low`) with recommended instructor nudges.
 
 #### [ ] Day 25: Public Verifiable Certificate Verification Portal
 - [ ] Public route: `/verify-certificate/:certificateId` (bina login ke accessible).
@@ -226,10 +226,10 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [ ] Eligibility rule: Student must complete at least 25% of the course to submit a review.
 - [ ] Weighted course rating calculation and verified learner badges.
 
-#### [ ] Day 28: Dark Mode, Classroom Keyboard Shortcuts & Accessibility
+#### [ ] Day 28: In-Browser Code Playground (WASM), Dark Mode & Accessibility
+- [ ] **In-Browser Code Execution Sandbox (Zero Server Risk):** Embedded interactive code runner (JS Sandbox / **Pyodide WebAssembly** for Python) inside classroom lessons with test-case pass/fail checks.
 - [ ] System-aware Dark / Light mode toggle with local storage persistence.
-- [ ] Video classroom shortcuts: `Space`=Play/Pause, `J`/`L`=Seek 10s, `M`=Mute, `N`=Next Lesson.
-- [ ] WCAG 2.1 AA color contrast and screen reader accessibility audit.
+- [ ] Video classroom shortcuts (`Space`=Play/Pause, `J`/`L`=Seek 10s, `M`=Mute, `N`=Next Lesson) & WCAG 2.1 AA contrast audit.
 
 #### [ ] Day 29: Redis Caching Layer (< 100ms Latency SLA)
 - [ ] Redis / in-memory cache for course catalog and metadata queries.
