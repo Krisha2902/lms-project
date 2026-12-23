@@ -190,10 +190,12 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 
 ### 🔹 PHASE 5: Advanced 10-Day Industry Extensions (AI/ML + Real-Time Polish)
 
-#### [ ] Day 21: Lesson Q&A, "Ask Luma AI" RAG Tutor & AI Quiz Auto-Generator
-- [ ] Schema `DiscussionThread` (`courseId`, `lessonId`, `studentId`, `title`, `content`, `videoTimestamp`, `upvotes`) with threaded replies and instructor verified badges.
-- [ ] **Context-Aware "Ask Luma AI" Tutor (RAG):** Slide-over AI drawer grounded strictly in the active course/lesson `textContent` and notes to explain concepts & debug code step-by-step.
-- [ ] **1-Click Instructor AI Quiz Generator:** Inside `QuizBuilderModal`, paste lesson notes/transcript to auto-generate structured MCQs (`questionText`, `options`, `correctOptionIndex`, `explanation`) compatible with `Course` quiz schema.
+#### [x] Day 21: Lesson Q&A, "Ask Luma AI" RAG Tutor & AI Quiz Auto-Generator — COMPLETED
+- [x] Schema `DiscussionThread` (`backend/models/DiscussionThread.js`) with `courseId`, `lessonId`, `studentId`, `title`, `content`, `videoTimestamp`, `upvotes`, `replies`, and `hasVerifiedAnswer`.
+- [x] Slide-over drawer (`frontend/src/components/LessonCompanionDrawer.jsx` wired into `ClassroomPage.jsx` & `VideoPlayerViewport.jsx`) beside video player with clickable timestamped Q&A threads, upvotes, and instructor verified answer badges.
+- [x] **Context-Aware "Ask Luma AI" Tutor (RAG):** `POST /api/ai/tutor/:courseId/lessons/:lessonId` (`backend/services/AIService.js` + `aiController.js`) grounded strictly in active lesson & course material with citations.
+- [x] **1-Click Instructor AI Quiz Generator:** `POST /api/ai/generate-quiz` wired into `QuizBuilderModal.jsx` outputting schema-valid MCQs (`questionText`, `options`, `correctOptionIndex`, `explanation`).
+- [x] *Verification*: Verified `day21.discussionAndAi.test.js` (`5/5` passed — timestamped Q&A + upvotes, instructor verified answers, grounded RAG tutor + citations, aur AI Quiz schema validation).
 
 #### [ ] Day 22: Timestamped Private Notes & Export
 - [ ] Schema `StudentNote` (`studentId`, `courseId`, `lessonId`, `videoTimestamp`, `noteContent`).

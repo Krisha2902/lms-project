@@ -5,6 +5,7 @@ import VideoPlayerViewport from '../components/VideoPlayerViewport';
 import ArticleReaderViewport from '../components/ArticleReaderViewport';
 import QuizPlayerViewport from '../components/QuizPlayerViewport';
 import CertificateModal from '../components/CertificateModal';
+import LessonCompanionDrawer from '../components/LessonCompanionDrawer';
 import ErrorBoundary from '../components/ErrorBoundary';
 import {
   SparkleIcon,
@@ -67,6 +68,10 @@ export default function ClassroomPage() {
   const [certModalOpen, setCertModalOpen] = useState(false);
   const [certLoading, setCertLoading] = useState(false);
   const [certError, setCertError] = useState('');
+  const [companionOpen, setCompanionOpen] = useState(false);
+  const [companionTab, setCompanionTab] = useState('qa');
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [seekToRequest, setSeekToRequest] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -602,6 +607,17 @@ export default function ClassroomPage() {
           <span className="sm:hidden text-xs font-bold text-[#c3f53c]">
             {progress.percentage || 0}%
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCompanionTab('qa');
+              setCompanionOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <HelpCircleIcon className="w-3.5 h-3.5 text-[#c3f53c]" />
+            <span className="hidden md:inline">Q&amp;A · Ask AI</span>
+          </button>
           {(progress.isCompleted || progress.percentage === 100) && (
             <button
               type="button"
@@ -713,6 +729,17 @@ export default function ClassroomPage() {
                         Signed Stream
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompanionTab('ai');
+                        setCompanionOpen(true);
+                      }}
+                      className="px-3 py-1 rounded-full bg-[#0f2d1e] hover:bg-[#1a442e] text-[#c3f53c] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <SparkleIcon className="w-3 h-3 fill-[#c3f53c]" />
+                      <span>Ask Luma AI</span>
+                    </button>
                   </div>
                 </div>
 
@@ -739,6 +766,8 @@ export default function ClassroomPage() {
                         title={activeLessonMeta.title}
                         theaterMode={theaterMode}
                         onToggleTheater={handleToggleTheater}
+                        onTimeUpdateSeconds={setCurrentVideoTime}
+                        seekToRequest={seekToRequest}
                       />
                     ) : activeLessonMeta.contentType === 'article' ? (
                       <ArticleReaderViewport
@@ -849,6 +878,23 @@ export default function ClassroomPage() {
           loading={certLoading}
           error={certError}
           onClose={() => setCertModalOpen(false)}
+        />
+      )}
+
+      {activeLessonId && (
+        <LessonCompanionDrawer
+          isOpen={companionOpen}
+          activeTab={companionTab}
+          onTabChange={setCompanionTab}
+          courseId={courseId}
+          lessonId={activeLessonId}
+          lessonTitle={activeLessonMeta?.title || 'Current Lesson'}
+          currentVideoTime={currentVideoTime}
+          onSeekVideo={(seconds) => {
+            setSeekToRequest({ seconds, nonce: Date.now() });
+            showToast(`Jumped to ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+          }}
+          onClose={() => setCompanionOpen(false)}
         />
       )}
     </div>
