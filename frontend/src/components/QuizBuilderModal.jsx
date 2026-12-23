@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CheckIcon, HelpCircleIcon, TrashIcon, XIcon } from './Icons';
+import api from '../services/api';
+import { CheckIcon, HelpCircleIcon, SparkleIcon, TrashIcon, XIcon } from './Icons';
 
 const createQuestionId = () =>
   `q_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -47,6 +48,40 @@ export default function QuizBuilderModal({
   const [maxAttemptsAllowed, setMaxAttemptsAllowed] = useState(initial.maxAttemptsAllowed);
   const [questions, setQuestions] = useState(initial.questions);
   const [error, setError] = useState('');
+
+  // Day 21: 1-Click AI Quiz Auto-Generator state
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiSourceText, setAiSourceText] = useState('');
+  const [aiCount, setAiCount] = useState(3);
+  const [aiGenerating, setAiGenerating] = useState(false);
+
+  const handleGenerateAiQuiz = async () => {
+    setError('');
+    if (aiSourceText.trim().length < 20) {
+      setError('Paste at least 20 characters of lesson notes to auto-generate questions.');
+      return;
+    }
+
+    setAiGenerating(true);
+    try {
+      const res = await api.post('/ai/generate-quiz', {
+        lessonTitle,
+        sourceText: aiSourceText.trim(),
+        questionCount: Number(aiCount) || 3,
+        passingScorePercentage: Number(passingScorePercentage) || 80,
+        maxAttemptsAllowed: Number(maxAttemptsAllowed) || 3
+      });
+      const generated = res.data?.data?.quiz?.questions;
+      if (Array.isArray(generated) && generated.length > 0) {
+        setQuestions(generated);
+        setAiOpen(false);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not auto-generate quiz questions.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
 
   const addQuestion = () => {
     setQuestions((prev) => [...prev, createEmptyQuestion()]);
@@ -260,16 +295,73 @@ export default function QuizBuilderModal({
               />
             </div>
 
-            <div className="flex items-end">
+            <div className="flex items-end gap-2">
               <button
                 type="button"
                 onClick={loadSampleQuestions}
-                className="w-full py-2 px-3 rounded-xl border border-[#dce4d9] bg-white hover:bg-[#eaf4ec] text-xs font-bold text-[#164e33] transition-colors cursor-pointer"
+                className="flex-1 py-2 px-3 rounded-xl border border-[#dce4d9] bg-white hover:bg-[#eaf4ec] text-xs font-bold text-[#164e33] transition-colors cursor-pointer"
               >
-                Load Sample Questions
+                Sample
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiOpen((prev) => !prev)}
+                className="flex-1 py-2 px-3 rounded-xl bg-[#0f2d1e] hover:bg-[#1a442e] text-[#c3f53c] text-xs font-extrabold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              >
+                <SparkleIcon className="w-3.5 h-3.5 fill-[#c3f53c]" />
+                <span>AI Generate</span>
               </button>
             </div>
           </div>
+
+          {/* Day 21: Collapsible 1-Click AI Quiz Auto-Generator */}
+          {aiOpen && (
+            <div className="rounded-2xl border border-[#cfe5c8] bg-[#f1faee] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <SparkleIcon className="w-4 h-4 fill-[#0f2d1e]" />
+                  <span className="text-xs font-extrabold text-[#0f2d1e]">
+                    Luma AI Quiz Auto-Generator
+                  </span>
+                </div>
+                <select
+                  value={aiCount}
+                  onChange={(e) => setAiCount(Number(e.target.value))}
+                  className="rounded-lg border border-[#c5dcc0] bg-white px-2.5 py-1 text-xs font-bold text-[#0f2317]"
+                >
+                  {[2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n} Questions
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                rows={3}
+                value={aiSourceText}
+                onChange={(e) => setAiSourceText(e.target.value)}
+                placeholder="Paste lesson notes, key definitions, or lecture transcript here..."
+                className="w-full rounded-xl border border-[#cde0c8] bg-white px-3.5 py-2 text-xs text-[#0f2317] focus:outline-none focus:border-[#0f2d1e]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAiOpen(false)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-gray-600 hover:bg-white/60 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={aiGenerating}
+                  onClick={handleGenerateAiQuiz}
+                  className="px-4 py-1.5 rounded-full bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                >
+                  {aiGenerating ? 'Generating MCQs...' : 'Auto-Generate MCQs'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Questions List */}
           <div className="space-y-4">

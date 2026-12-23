@@ -8,6 +8,8 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const progressRoutes = require('./routes/progressRoutes');
 const quizRoutes = require('./routes/quizRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
+const discussionRoutes = require('./routes/discussionRoutes');
+const aiRoutes = require('./routes/aiRoutes');
 const {
     securityHeaders,
     sanitizeRequest,
@@ -55,6 +57,8 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/quizzes', quizRoutes);
 app.use('/api/certificates', certificateRoutes);
+app.use('/api/discussions', discussionRoutes);
+app.use('/api/ai', aiRoutes);
 
 // 404 & Global Exception Handlers
 app.use(notFoundHandler);

@@ -55,7 +55,9 @@ export default function VideoPlayerViewport({
   playback = null,
   title = 'Lesson Video',
   theaterMode = false,
-  onToggleTheater
+  onToggleTheater,
+  onTimeUpdateSeconds,
+  seekToRequest = null
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -75,6 +77,12 @@ export default function VideoPlayerViewport({
   const signedFullUrl = playback?.streamUrl ? buildSignedStreamUrl(playback.streamUrl) : '';
   const needsEmbedResolve = Boolean(playback?.isEmbed && signedFullUrl);
   const resolvingEmbed = needsEmbedResolve && embedResolution.forUrl !== signedFullUrl;
+
+  useEffect(() => {
+    if (!seekToRequest || seekToRequest.seconds === undefined || !videoRef.current) return;
+    const targetSec = Math.max(0, Number(seekToRequest.seconds) || 0);
+    videoRef.current.currentTime = targetSec;
+  }, [seekToRequest]);
 
   useEffect(() => {
     if (!needsEmbedResolve) return;
@@ -257,7 +265,11 @@ export default function VideoPlayerViewport({
               ref={videoRef}
               src={effectiveSrc}
               onTimeUpdate={() => {
-                if (videoRef.current) setCurrentTime(videoRef.current.currentTime);
+                if (videoRef.current) {
+                  const sec = videoRef.current.currentTime;
+                  setCurrentTime(sec);
+                  onTimeUpdateSeconds?.(Math.floor(sec));
+                }
               }}
               onLoadedMetadata={() => {
                 if (videoRef.current) {
