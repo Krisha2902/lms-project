@@ -6,6 +6,7 @@ import ArticleReaderViewport from '../components/ArticleReaderViewport';
 import QuizPlayerViewport from '../components/QuizPlayerViewport';
 import CertificateModal from '../components/CertificateModal';
 import LessonCompanionDrawer from '../components/LessonCompanionDrawer';
+import NotificationBell from '../components/NotificationBell';
 import ErrorBoundary from '../components/ErrorBoundary';
 import {
   SparkleIcon,
@@ -74,6 +75,8 @@ export default function ClassroomPage() {
   const [capturedNoteTimestamp, setCapturedNoteTimestamp] = useState(null);
   const [seekToRequest, setSeekToRequest] = useState(null);
   const [pauseRequest, setPauseRequest] = useState(null);
+  const [activeLearners, setActiveLearners] = useState(1);
+  const qaRealtimeHandlerRef = useRef(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -307,6 +310,32 @@ export default function ClassroomPage() {
     loadLessonAsset();
     return () => {
       active = false;
+    };
+  }, [courseId, activeLessonId]);
+
+  // Day 23: Broadcast active module presence heartbeat every 25s
+  useEffect(() => {
+    if (!courseId || !activeLessonId) return undefined;
+    let active = true;
+
+    const sendHeartbeat = () => {
+      api
+        .post('/realtime/presence/heartbeat', { courseId, lessonId: activeLessonId })
+        .then((res) => {
+          if (active && typeof res.data?.data?.activeLearners === 'number') {
+            setActiveLearners(Math.max(1, res.data.data.activeLearners));
+          }
+        })
+        .catch(() => {});
+    };
+
+    sendHeartbeat();
+    const timer = setInterval(sendHeartbeat, 25000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      api.post('/realtime/presence/leave', { courseId, lessonId: activeLessonId }).catch(() => {});
     };
   }, [courseId, activeLessonId]);
 
@@ -616,6 +645,13 @@ export default function ClassroomPage() {
           <span className="sm:hidden text-xs font-bold text-[#c3f53c]">
             {progress.percentage || 0}%
           </span>
+          <span
+            title="Live active learners in this lesson module"
+            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold text-emerald-100"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#c3f53c] animate-pulse" />
+            <span>{activeLearners} studying</span>
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -627,6 +663,26 @@ export default function ClassroomPage() {
             <HelpCircleIcon className="w-3.5 h-3.5 text-[#c3f53c]" />
             <span className="hidden md:inline">Q&amp;A · Ask AI</span>
           </button>
+          <NotificationBell
+            darkSurface
+            courseId={courseId}
+            lessonId={activeLessonId}
+            onRealtimeEvent={(eventName, payload) => {
+              if (
+                eventName === 'presence:update' &&
+                payload?.lessonId === activeLessonId &&
+                typeof payload?.activeLearners === 'number'
+              ) {
+                setActiveLearners(Math.max(1, payload.activeLearners));
+              } else if (eventName === 'qa:update' && payload?.lessonId === activeLessonId) {
+                qaRealtimeHandlerRef.current?.(payload);
+              } else if (eventName === 'announcement:new' && payload?.announcement?.title) {
+                showToast(`Announcement: ${payload.announcement.title}`);
+              } else if (eventName === 'notification:new' && payload?.notification?.title) {
+                showToast(payload.notification.title);
+              }
+            }}
+          />
           {(progress.isCompleted || progress.percentage === 100) && (
             <button
               type="button"
@@ -909,6 +965,9 @@ export default function ClassroomPage() {
           lessonTitle={activeLessonMeta?.title || 'Current Lesson'}
           currentVideoTime={currentVideoTime}
           capturedTimestamp={capturedNoteTimestamp}
+          registerQaListener={(fn) => {
+            qaRealtimeHandlerRef.current = fn;
+          }}
           onSeekVideo={(seconds) => {
             setSeekToRequest({ seconds, nonce: Date.now() });
             showToast(`Jumped to ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);

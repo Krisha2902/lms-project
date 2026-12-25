@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/useAuth';
 import CertificateModal from '../components/CertificateModal';
+import NotificationBell from '../components/NotificationBell';
 import {
   SparkleIcon,
   ArrowRightIcon,
@@ -158,6 +159,13 @@ export default function StudentDashboardPage() {
           </nav>
 
           <div className="flex items-center gap-3">
+            <NotificationBell
+              onRealtimeEvent={(eventName, payload) => {
+                if (eventName === 'notification:new' && payload?.notification?.title) {
+                  showToast(payload.notification.title);
+                }
+              }}
+            />
             <div className="flex items-center gap-2.5 bg-white border border-[#e2e8e0] rounded-full pl-1.5 pr-3.5 py-1 shadow-2xs">
               <div className="w-7 h-7 rounded-full bg-[#d89758] text-white font-bold text-[11px] flex items-center justify-center">
                 {initials}

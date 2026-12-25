@@ -4,6 +4,7 @@ const Certificate = require('../models/Certificate');
 const Course = require('../models/Course');
 const Progress = require('../models/Progress');
 const User = require('../models/User');
+const { dispatchNotification } = require('./RealtimeService');
 
 function serviceError(statusCode, message) {
     const err = new Error(message);
@@ -108,8 +109,19 @@ async function issueCertificateForCourse({ user, courseId, forceVerifiedComplete
             instructorName,
             completionDate
         });
+        const certObj = typeof created.toObject === 'function' ? created.toObject() : created;
+
+        await dispatchNotification({
+            recipientId: studentId,
+            courseId,
+            type: 'certificate',
+            title: `Certificate Earned: ${course.title}`,
+            message: `Verified credential ${certificateId} is ready to view & download.`,
+            link: `/learn/${courseId}`
+        });
+
         return {
-            certificate: typeof created.toObject === 'function' ? created.toObject() : created,
+            certificate: certObj,
             isNew: true
         };
     } catch (err) {

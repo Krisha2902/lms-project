@@ -11,6 +11,9 @@ const certificateRoutes = require('./routes/certificateRoutes');
 const discussionRoutes = require('./routes/discussionRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const noteRoutes = require('./routes/noteRoutes');
+const announcementRoutes = require('./routes/announcementRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
+const realtimeRoutes = require('./routes/realtimeRoutes');
 const {
     securityHeaders,
     sanitizeRequest,
@@ -61,6 +64,9 @@ app.use('/api/certificates', certificateRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/notes', noteRoutes);
+app.use('/api/announcements', announcementRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/realtime', realtimeRoutes);
 
 // 404 & Global Exception Handlers
 app.use(notFoundHandler);

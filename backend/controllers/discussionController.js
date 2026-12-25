@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
 const DiscussionThread = require('../models/DiscussionThread');
+const { emitToCourse, dispatchNotification } = require('../services/RealtimeService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 async function verifyLessonAccess(courseId, lessonId, user) {
@@ -142,9 +143,17 @@ const createLessonThread = async (req, res) => {
         });
 
         const plain = typeof created.toObject === 'function' ? created.toObject() : created;
+        const threadPayload = serializeThread(plain, req.user._id);
+
+        emitToCourse(courseId, 'qa:update', {
+            action: 'thread_created',
+            courseId,
+            lessonId,
+            thread: threadPayload
+        });
 
         return sendSuccess(res, 201, 'Question posted to lesson Q&A', {
-            thread: serializeThread(plain, req.user._id)
+            thread: threadPayload
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to create Q&A thread', error);
@@ -204,9 +213,31 @@ const addThreadReply = async (req, res) => {
             { new: true }
         ).lean();
 
+        const serialized = serializeThread(updated, req.user._id);
+
+        emitToCourse(thread.courseId.toString(), 'qa:update', {
+            action: 'reply_added',
+            courseId: thread.courseId.toString(),
+            lessonId: thread.lessonId,
+            thread: serialized
+        });
+
+        if (thread.studentId.toString() !== req.user._id.toString()) {
+            await dispatchNotification({
+                recipientId: thread.studentId,
+                courseId: thread.courseId,
+                type: 'qa_reply',
+                title: isInstructorVerified
+                    ? `Instructor replied to: "${thread.title}"`
+                    : `New reply on: "${thread.title}"`,
+                message: cleanContent.slice(0, 140),
+                link: `/learn/${thread.courseId}?lesson=${encodeURIComponent(thread.lessonId)}`
+            });
+        }
+
         return sendSuccess(res, 201, 'Reply added successfully', {
             reply: newReply,
-            thread: serializeThread(updated, req.user._id)
+            thread: serialized
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to post reply', error);
@@ -240,8 +271,17 @@ const toggleThreadUpvote = async (req, res) => {
             new: true
         }).lean();
 
+        const serialized = serializeThread(updated, req.user._id);
+
+        emitToCourse(thread.courseId.toString(), 'qa:update', {
+            action: 'upvote_toggled',
+            courseId: thread.courseId.toString(),
+            lessonId: thread.lessonId,
+            thread: serialized
+        });
+
         return sendSuccess(res, 200, alreadyUpvoted ? 'Upvote removed' : 'Question upvoted', {
-            thread: serializeThread(updated, req.user._id)
+            thread: serialized
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to toggle upvote', error);

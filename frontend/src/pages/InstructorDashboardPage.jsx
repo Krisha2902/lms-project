@@ -25,11 +25,39 @@ export default function InstructorDashboardPage() {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'published' | 'draft'
   const [searchQuery, setSearchQuery] = useState('');
   const [togglingId, setTogglingId] = useState(null);
+  const [announceCourse, setAnnounceCourse] = useState(null);
+  const [announceTitle, setAnnounceTitle] = useState('');
+  const [announceMsg, setAnnounceMsg] = useState('');
+  const [announcePriority, setAnnouncePriority] = useState('info');
+  const [sendingAnnounce, setSendingAnnounce] = useState(false);
   const [toast, setToast] = useState('');
 
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
+  };
+
+  const handleBroadcastAnnouncement = async (e) => {
+    e.preventDefault();
+    if (!announceCourse || !announceTitle.trim() || !announceMsg.trim()) return;
+    setSendingAnnounce(true);
+    try {
+      const res = await api.post(`/announcements/${announceCourse._id}`, {
+        title: announceTitle.trim(),
+        message: announceMsg.trim(),
+        priority: announcePriority
+      });
+      const notified = res.data?.data?.notifiedStudentsCount ?? 0;
+      showToast(`Announcement sent live to ${notified} enrolled students!`);
+      setAnnounceCourse(null);
+      setAnnounceTitle('');
+      setAnnounceMsg('');
+      setAnnouncePriority('info');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to broadcast announcement.');
+    } finally {
+      setSendingAnnounce(false);
+    }
   };
 
   const fetchInstructorCourses = useCallback(async () => {
@@ -333,6 +361,18 @@ export default function InstructorDashboardPage() {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <div className="inline-flex items-center gap-2 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAnnounceCourse(course);
+                            setAnnounceTitle('');
+                            setAnnounceMsg('');
+                            setAnnouncePriority('info');
+                          }}
+                          className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#fffbeb] hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all cursor-pointer"
+                        >
+                          Announce
+                        </button>
                         <Link
                           to={`/instructor/courses/${course._id}/curriculum`}
                           className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#f4faee] hover:bg-[#e2f3d2] text-[#164e33] border border-[#cde6b7] transition-all"
@@ -363,6 +403,99 @@ export default function InstructorDashboardPage() {
           </div>
         )}
       </div>
+
+      {/* Broadcast Course Announcement Modal */}
+      {announceCourse && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Broadcast Course Announcement"
+        >
+          <form
+            onSubmit={handleBroadcastAnnouncement}
+            className="bg-white rounded-3xl border border-[#e2e8e0] shadow-2xl w-full max-w-lg overflow-hidden"
+          >
+            <div className="px-6 py-4 bg-[#0f2d1e] text-white flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#c3f53c] block">
+                  Real-Time Course Broadcast
+                </span>
+                <h3 className="text-base font-extrabold truncate">{announceCourse.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAnnounceCourse(null)}
+                className="text-xs font-bold text-emerald-200 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#354d3e] mb-1">
+                  Announcement Title *
+                </label>
+                <input
+                  type="text"
+                  value={announceTitle}
+                  onChange={(e) => setAnnounceTitle(e.target.value)}
+                  placeholder="e.g., New bonus quiz added to Module 3!"
+                  className="w-full rounded-xl border border-[#dce4d9] bg-[#fafcf9] px-3.5 py-2.5 text-sm text-[#0f2317] focus:outline-none focus:border-[#0f2d1e]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#354d3e] mb-1">
+                  Priority
+                </label>
+                <select
+                  value={announcePriority}
+                  onChange={(e) => setAnnouncePriority(e.target.value)}
+                  className="w-full rounded-xl border border-[#dce4d9] bg-white px-3.5 py-2 text-sm font-semibold text-[#0f2317]"
+                >
+                  <option value="info">General Info</option>
+                  <option value="update">Course Update</option>
+                  <option value="important">Important Alert</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#354d3e] mb-1">
+                  Message to Enrolled Students *
+                </label>
+                <textarea
+                  rows={3}
+                  value={announceMsg}
+                  onChange={(e) => setAnnounceMsg(e.target.value)}
+                  placeholder="Share updates, office hours, or quiz reminders..."
+                  className="w-full rounded-xl border border-[#dce4d9] bg-[#fafcf9] px-3.5 py-2 text-sm text-[#0f2317] focus:outline-none focus:border-[#0f2d1e]"
+                  required
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAnnounceCourse(null)}
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingAnnounce}
+                  className="px-5 py-2 rounded-full bg-[#c3f53c] hover:bg-[#b0e828] text-[#0f2d1e] text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                >
+                  {sendingAnnounce ? 'Broadcasting...' : 'Send Live Broadcast'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </InstructorLayout>
   );
 }
