@@ -57,7 +57,8 @@ export default function VideoPlayerViewport({
   theaterMode = false,
   onToggleTheater,
   onTimeUpdateSeconds,
-  seekToRequest = null
+  seekToRequest = null,
+  pauseRequest = null
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -83,6 +84,13 @@ export default function VideoPlayerViewport({
     const targetSec = Math.max(0, Number(seekToRequest.seconds) || 0);
     videoRef.current.currentTime = targetSec;
   }, [seekToRequest]);
+
+  useEffect(() => {
+    if (!pauseRequest || !videoRef.current) return;
+    if (!videoRef.current.paused) {
+      videoRef.current.pause();
+    }
+  }, [pauseRequest]);
 
   useEffect(() => {
     if (!needsEmbedResolve) return;
@@ -277,6 +285,8 @@ export default function VideoPlayerViewport({
                   videoRef.current.playbackRate = playbackRate;
                 }
               }}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
               onEnded={() => setIsPlaying(false)}
               onError={() => setVideoError(true)}
               className="w-full h-full object-contain"
