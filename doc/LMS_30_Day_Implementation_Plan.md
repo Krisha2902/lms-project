@@ -197,11 +197,12 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] **1-Click Instructor AI Quiz Generator:** `POST /api/ai/generate-quiz` wired into `QuizBuilderModal.jsx` outputting schema-valid MCQs (`questionText`, `options`, `correctOptionIndex`, `explanation`).
 - [x] *Verification*: Verified `day21.discussionAndAi.test.js` (`5/5` passed — timestamped Q&A + upvotes, instructor verified answers, grounded RAG tutor + citations, aur AI Quiz schema validation).
 
-#### [ ] Day 22: Timestamped Private Notes & Export
-- [ ] Schema `StudentNote` (`studentId`, `courseId`, `lessonId`, `videoTimestamp`, `noteContent`).
-- [ ] "Take Note" button in classroom: freezes video timestamp and saves markdown note.
-- [ ] Note click karne par video directly us recorded timestamp par seek ho.
-- [ ] "Export Notes as PDF / Markdown" feature.
+#### [x] Day 22: Timestamped Private Notes & Export — COMPLETED
+- [x] Schema `StudentNote` (`backend/models/StudentNote.js`) with `studentId`, `courseId`, `lessonId`, `lessonTitle`, `videoTimestamp`, `noteContent` + ownership-enforced CRUD & Markdown export endpoints (`backend/controllers/noteController.js`, `backend/routes/noteRoutes.js` mounted at `/api/notes`).
+- [x] **"Take Note"** button in `ClassroomPage.jsx` freezes active video timestamp (`pauseRequest` in `VideoPlayerViewport.jsx`) and opens `LessonCompanionDrawer.jsx` Notes tab to save markdown notes.
+- [x] Note timestamp click karne par video player directly recorded second par seek hota hai.
+- [x] **"Export .MD" & "Export PDF"** features cleanly download `.md` study guides or print isolated PDF sheets.
+- [x] *Verification*: Verified `day22.notes.test.js` (`6/6` passed — enrollment guard, timestamped create, private ownership `403`, update, Markdown `[02:45]` export, aur delete).
 
 #### [ ] Day 23: Real-Time `Socket.io` Notifications, Live Presence & Announcements
 - [ ] Schema `Announcement` (instructor broadcast message to all enrolled students).

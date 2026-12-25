@@ -71,7 +71,9 @@ export default function ClassroomPage() {
   const [companionOpen, setCompanionOpen] = useState(false);
   const [companionTab, setCompanionTab] = useState('qa');
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [capturedNoteTimestamp, setCapturedNoteTimestamp] = useState(null);
   const [seekToRequest, setSeekToRequest] = useState(null);
+  const [pauseRequest, setPauseRequest] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -85,6 +87,13 @@ export default function ClassroomPage() {
     setSearchParams({ lesson: lessonId }, { replace: true });
     setProgress((prev) => ({ ...prev, currentLessonId: lessonId }));
     api.patch('/progress/current-lesson', { courseId, lessonId }).catch(() => {});
+  };
+
+  const handleTakeNoteClick = () => {
+    setPauseRequest({ nonce: Date.now() });
+    setCapturedNoteTimestamp(Math.floor(currentVideoTime || 0));
+    setCompanionTab('notes');
+    setCompanionOpen(true);
   };
 
   const handleQuizPassed = (quizPayload) => {
@@ -731,6 +740,14 @@ export default function ClassroomPage() {
                     )}
                     <button
                       type="button"
+                      onClick={handleTakeNoteClick}
+                      className="px-3 py-1 rounded-full bg-[#eaf4ec] hover:bg-[#d8ecd9] border border-[#cde3c3] text-[#0f2d1e] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <FileTextIcon className="w-3 h-3" />
+                      <span>Take Note</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setCompanionTab('ai');
                         setCompanionOpen(true);
@@ -768,6 +785,7 @@ export default function ClassroomPage() {
                         onToggleTheater={handleToggleTheater}
                         onTimeUpdateSeconds={setCurrentVideoTime}
                         seekToRequest={seekToRequest}
+                        pauseRequest={pauseRequest}
                       />
                     ) : activeLessonMeta.contentType === 'article' ? (
                       <ArticleReaderViewport
@@ -890,6 +908,7 @@ export default function ClassroomPage() {
           lessonId={activeLessonId}
           lessonTitle={activeLessonMeta?.title || 'Current Lesson'}
           currentVideoTime={currentVideoTime}
+          capturedTimestamp={capturedNoteTimestamp}
           onSeekVideo={(seconds) => {
             setSeekToRequest({ seconds, nonce: Date.now() });
             showToast(`Jumped to ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);

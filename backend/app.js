@@ -10,6 +10,7 @@ const quizRoutes = require('./routes/quizRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
 const discussionRoutes = require('./routes/discussionRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const noteRoutes = require('./routes/noteRoutes');
 const {
     securityHeaders,
     sanitizeRequest,
@@ -59,6 +60,7 @@ app.use('/api/quizzes', quizRoutes);
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/notes', noteRoutes);
 
 // 404 & Global Exception Handlers
 app.use(notFoundHandler);
