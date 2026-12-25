@@ -204,10 +204,11 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] **"Export .MD" & "Export PDF"** features cleanly download `.md` study guides or print isolated PDF sheets.
 - [x] *Verification*: Verified `day22.notes.test.js` (`6/6` passed — enrollment guard, timestamped create, private ownership `403`, update, Markdown `[02:45]` export, aur delete).
 
-#### [ ] Day 23: Real-Time `Socket.io` Notifications, Live Presence & Announcements
-- [ ] Schema `Announcement` (instructor broadcast message to all enrolled students).
-- [ ] **`Socket.io` Real-Time Sync:** Live classroom active learner count (*"X learners studying this module"*), instant Q&A upvote/reply updates, and real-time toast alerts when announcements/grades publish.
-- [ ] Notification Bell dropdown in navbar (quiz results, certificate earned, announcements) with unread badge & mark-as-read toggle.
+#### [x] Day 23: Real-Time Notifications, Live Presence & Announcements — COMPLETED
+- [x] Schemas `Announcement` (`backend/models/Announcement.js`) & `Notification` (`backend/models/Notification.js`) for instructor broadcasts, quiz results, certificates, and Q&A reply alerts.
+- [x] **Real-Time Event & SSE Engine (`backend/services/RealtimeService.js`, `routes/realtimeRoutes.js`):** Live classroom active learner counter (`"X studying"` via presence heartbeats + SSE), real-time Q&A thread/reply/upvote sync (`qa:update`), and instant toast notifications (`notification:new`, `announcement:new`).
+- [x] **Notification Bell Dropdown (`frontend/src/components/NotificationBell.jsx`):** Added across `StudentDashboardPage`, `InstructorLayout`, and `ClassroomPage` with unread badge, read-all toggle, plus Instructor **"Announce"** broadcast modal on `InstructorDashboardPage`.
+- [x] *Verification*: Verified `day23.realtimeNotifications.test.js` (`4/4` passed — announcement fan-out + SSE delivery, live 2->1 learner presence tracking, and notification unread/ownership guards).
 
 #### [ ] Day 24: Drop-off Heatmaps, Quiz Difficulty & ML Student Dropout Risk Predictor
 - [ ] Visual drop-off funnel chart showing chapter-by-chapter student retention & average time-spent telemetry.

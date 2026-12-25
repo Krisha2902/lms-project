@@ -4,6 +4,7 @@ const Enrollment = require('../models/Enrollment');
 const Progress = require('../models/Progress');
 const QuizSubmission = require('../models/QuizSubmission');
 const { flattenCourseLessons, completeLesson } = require('../services/ProgressService');
+const { dispatchNotification } = require('../services/RealtimeService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 /**
@@ -198,6 +199,19 @@ const submitQuizAttempt = async (req, res) => {
 
         const attemptsUsed = attemptNumber;
         const attemptsRemaining = Math.max(0, maxAttemptsAllowed - attemptsUsed);
+
+        await dispatchNotification({
+            recipientId: studentId,
+            courseId,
+            type: 'quiz_result',
+            title: passed
+                ? `Passed Quiz: ${targetLesson.title} (${scorePercentage}%)`
+                : `Quiz Graded: ${targetLesson.title} (${scorePercentage}%)`,
+            message: passed
+                ? `Great score! ${correctCount}/${totalQuestions} correct — next module unlocked.`
+                : `Scored ${scorePercentage}% (${passingScorePercentage}% required). Review explanations and retry.`,
+            link: `/learn/${courseId}?lesson=${encodeURIComponent(lessonId)}`
+        });
 
         return sendSuccess(
             res,

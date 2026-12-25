@@ -30,6 +30,7 @@ export default function LessonCompanionDrawer({
   lessonTitle = 'Current Lesson',
   currentVideoTime = 0,
   capturedTimestamp = null,
+  registerQaListener,
   onSeekVideo,
   onClose
 }) {
@@ -98,6 +99,21 @@ export default function LessonCompanionDrawer({
       active = false;
     };
   }, [isOpen, courseId, lessonId, sortBy, noteScope]);
+
+  useEffect(() => {
+    if (!registerQaListener) return undefined;
+    registerQaListener((payload) => {
+      const updated = payload?.thread;
+      if (!updated?._id) return;
+      setThreads((prev) => {
+        const exists = prev.some((t) => t._id === updated._id);
+        return exists
+          ? prev.map((t) => (t._id === updated._id ? updated : t))
+          : [updated, ...prev];
+      });
+    });
+    return () => registerQaListener(null);
+  }, [registerQaListener]);
 
   if (!isOpen) return null;
 

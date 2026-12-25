@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import NotificationBell from './NotificationBell';
 import {
   SparkleIcon,
   BookIcon,
@@ -199,7 +200,10 @@ export default function InstructorLayout({
               </div>
             </div>
 
-            {headerAction && <div className="shrink-0">{headerAction}</div>}
+            <div className="flex items-center gap-3 shrink-0">
+              <NotificationBell />
+              {headerAction && <div>{headerAction}</div>}
+            </div>
           </div>
         </header>
 
