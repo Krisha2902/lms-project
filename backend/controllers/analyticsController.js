@@ -1,6 +1,13 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
+const QuizSubmission = require('../models/QuizSubmission');
+const {
+    buildChapterFunnel,
+    buildQuizDifficultyMetrics,
+    predictCourseDropoutRisks
+} = require('../services/AnalyticsService');
+const { dispatchNotification } = require('../services/RealtimeService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
 // GET /api/analytics/instructor/courses
@@ -80,20 +87,58 @@ const getInstructorCourseAnalytics = async (req, res) => {
                 .select('courseId percentage completedLessons isCompleted')
                 .lean();
 
-            progressRecords.forEach((rec) => {
-                const cId = rec.courseId.toString();
-                if (!progressByCourse[cId]) {
-                    progressByCourse[cId] = {
-                        records: [],
-                        lessonCounts: {}
-                    };
-                }
-                progressByCourse[cId].records.push(rec);
-                (rec.completedLessons || []).forEach((item) => {
-                    const lesId = item.lessonId || item;
-                    progressByCourse[cId].lessonCounts[lesId] =
-                        (progressByCourse[cId].lessonCounts[lesId] || 0) + 1;
+                progressRecords.forEach((rec) => {
+                    const cId = rec.courseId.toString();
+                    if (!progressByCourse[cId]) {
+                        progressByCourse[cId] = {
+                            records: [],
+                            lessonCounts: {}
+                        };
+                    }
+                    progressByCourse[cId].records.push(rec);
+                    (rec.completedLessons || []).forEach((item) => {
+                        const lesId = item.lessonId || item;
+                        progressByCourse[cId].lessonCounts[lesId] =
+                            (progressByCourse[cId].lessonCounts[lesId] || 0) + 1;
+                    });
                 });
+        }
+
+        // 3b. Detailed Enrollment records & QuizSubmissions for Day 24 Drop-off Funnel, Quiz Difficulty & ML Risk
+        const canQueryDetailedEnrollments =
+            mongoose.connection.readyState === 1 || Enrollment.find !== mongoose.Model.find;
+        const canQueryQuizSubmissions =
+            mongoose.connection.readyState === 1 || QuizSubmission.find !== mongoose.Model.find;
+
+        const enrollmentsByCourse = {};
+        if (canQueryDetailedEnrollments && courseIds.length > 0) {
+            const detailedEnrolls = await Enrollment.find({
+                courseId: { $in: courseIds },
+                status: { $in: ['active', 'completed'] }
+            })
+                .populate('studentId', 'name email')
+                .select('studentId courseId status enrolledAt lastAccessedAt')
+                .lean();
+
+            detailedEnrolls.forEach((enr) => {
+                const cId = enr.courseId.toString();
+                if (!enrollmentsByCourse[cId]) enrollmentsByCourse[cId] = [];
+                enrollmentsByCourse[cId].push(enr);
+            });
+        }
+
+        const quizzesByCourse = {};
+        if (canQueryQuizSubmissions && courseIds.length > 0) {
+            const submissions = await QuizSubmission.find({
+                courseId: { $in: courseIds }
+            })
+                .select('studentId courseId lessonId answers scorePercentage passed attemptNumber')
+                .lean();
+
+            submissions.forEach((sub) => {
+                const cId = sub.courseId.toString();
+                if (!quizzesByCourse[cId]) quizzesByCourse[cId] = [];
+                quizzesByCourse[cId].push(sub);
             });
         }
 
@@ -178,6 +223,19 @@ const getInstructorCourseAnalytics = async (req, res) => {
                 };
             });
 
+            const chapterFunnel = buildChapterFunnel(
+                course,
+                enrolledCount,
+                courseProg ? courseProg.records : []
+            );
+            const quizMetrics = buildQuizDifficultyMetrics(course, quizzesByCourse[cId] || []);
+            const atRiskLearners = predictCourseDropoutRisks({
+                course,
+                enrollments: enrollmentsByCourse[cId] || [],
+                progressRecords: courseProg ? courseProg.records : [],
+                quizSubmissions: quizzesByCourse[cId] || []
+            });
+
             return {
                 _id: course._id,
                 title: course.title,
@@ -194,7 +252,10 @@ const getInstructorCourseAnalytics = async (req, res) => {
                 droppedStudents: stats.dropped,
                 completionRate: courseCompletionRate,
                 revenue,
-                lessonBreakdown
+                lessonBreakdown,
+                chapterFunnel,
+                quizMetrics,
+                atRiskLearners
             };
         });
 
@@ -240,6 +301,11 @@ const getInstructorCourseAnalytics = async (req, res) => {
                   )
                 : 0;
 
+        const allAtRisk = courseAnalytics
+            .flatMap((c) => c.atRiskLearners || [])
+            .sort((a, b) => b.riskScore - a.riskScore);
+        const highRiskCount = allAtRisk.filter((r) => r.riskLevel === 'High').length;
+
         return sendSuccess(res, 200, 'Instructor analytics retrieved successfully', {
             overview: {
                 totalCourses: courses.length,
@@ -248,16 +314,71 @@ const getInstructorCourseAnalytics = async (req, res) => {
                 activeLearners: totalActiveLearners,
                 completedLearners: totalCompletedLearners,
                 avgCompletionRate,
-                totalRevenue
+                totalRevenue,
+                highRiskLearners: highRiskCount
             },
             completionDistribution,
-            courses: courseAnalytics
+            courses: courseAnalytics,
+            atRiskLearners: allAtRisk
         });
     } catch (error) {
         return sendError(res, 500, 'Failed to aggregate instructor analytics', error);
     }
 };
 
+/**
+ * POST /api/analytics/instructor/nudge
+ * Send a motivational nudge notification directly to an at-risk student.
+ */
+const sendAtRiskNudge = async (req, res) => {
+    try {
+        const { studentId, courseId, message } = req.body || {};
+
+        if (
+            !mongoose.Types.ObjectId.isValid(studentId) ||
+            !mongoose.Types.ObjectId.isValid(courseId)
+        ) {
+            return sendError(res, 400, 'Valid studentId and courseId are required');
+        }
+
+        const course = await Course.findById(courseId)
+            .select('title instructorId')
+            .lean();
+
+        if (!course) {
+            return sendError(res, 404, 'Course not found');
+        }
+
+        if (
+            req.user.role !== 'admin' &&
+            course.instructorId.toString() !== req.user._id.toString()
+        ) {
+            return sendError(res, 403, 'Access Denied: You do not own this course');
+        }
+
+        const cleanMsg =
+            typeof message === 'string' && message.trim()
+                ? message.trim()
+                : `Your instructor invites you to continue "${course.title}" today!`;
+
+        const notif = await dispatchNotification({
+            recipientId: studentId,
+            courseId,
+            type: 'announcement',
+            title: `Check-in from ${req.user.name || 'Instructor'}: ${course.title}`,
+            message: cleanMsg,
+            link: `/learn/${courseId}`
+        });
+
+        return sendSuccess(res, 200, 'Motivational nudge delivered to student', {
+            notification: notif
+        });
+    } catch (error) {
+        return sendError(res, 500, 'Failed to send student nudge', error);
+    }
+};
+
 module.exports = {
-    getInstructorCourseAnalytics
+    getInstructorCourseAnalytics,
+    sendAtRiskNudge
 };

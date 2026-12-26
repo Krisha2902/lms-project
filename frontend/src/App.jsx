@@ -12,6 +12,7 @@ import CourseCurriculumPage from './pages/CourseCurriculumPage';
 import InstructorAnalyticsPage from './pages/InstructorAnalyticsPage';
 import StudentDashboardPage from './pages/StudentDashboardPage';
 import ClassroomPage from './pages/ClassroomPage';
+import CertificateVerifyPage from './pages/CertificateVerifyPage';
 
 export default function App() {
   return (
@@ -25,6 +26,8 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/verify-certificate" element={<CertificateVerifyPage />} />
+            <Route path="/verify-certificate/:certificateId" element={<CertificateVerifyPage />} />
 
             {/* Protected Student Learning Environment Routes */}
             <Route

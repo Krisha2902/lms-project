@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { AwardIcon, CheckIcon, DownloadIcon, PrinterIcon, SparkleIcon, XIcon } from './Icons';
+import { Link } from 'react-router-dom';
+import QrCodeMatrix from './QrCodeMatrix';
+import { AwardIcon, CheckIcon, DownloadIcon, GlobeIcon, PrinterIcon, SparkleIcon, XIcon } from './Icons';
 
 export default function CertificateModal({
   certificate = null,
@@ -66,6 +68,14 @@ export default function CertificateModal({
           <div className="flex items-center gap-2">
             {certificate && (
               <>
+                <Link
+                  to={`/verify-certificate/${certificate.certificateId}`}
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <GlobeIcon className="w-3.5 h-3.5 text-[#c3f53c]" />
+                  <span>Verify Portal</span>
+                </Link>
                 <button
                   type="button"
                   onClick={handlePrintOrDownloadPdf}
@@ -188,22 +198,33 @@ export default function CertificateModal({
                   <p className="font-bold text-[#0f2317] text-sm">{formattedDate}</p>
                 </div>
 
-                <div className="sm:text-right space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                    Credential ID & Verification Hash
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyVerification}
-                    title="Click to copy Certificate ID"
-                    className="font-mono text-xs font-extrabold text-[#0f2d1e] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>{certificate.certificateId}</span>
-                    {copiedId && <CheckIcon className="w-3.5 h-3.5 text-[#10b981]" />}
-                  </button>
-                  <p className="font-mono text-[10px] text-gray-400 break-all">
-                    SHA256: {certificate.verificationHash}
-                  </p>
+                <div className="sm:text-right flex flex-col sm:items-end gap-2">
+                  <QrCodeMatrix
+                    value={
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/verify-certificate/${certificate.certificateId}`
+                        : `/verify-certificate/${certificate.certificateId}`
+                    }
+                    size={72}
+                    label={`Verify ${certificate.certificateId}`}
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                      Credential ID &amp; Hash
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyVerification}
+                      title="Click to copy Certificate ID"
+                      className="font-mono text-xs font-extrabold text-[#0f2d1e] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>{certificate.certificateId}</span>
+                      {copiedId && <CheckIcon className="w-3.5 h-3.5 text-[#10b981]" />}
+                    </button>
+                    <p className="font-mono text-[10px] text-gray-400 break-all">
+                      SHA256: {certificate.verificationHash}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
