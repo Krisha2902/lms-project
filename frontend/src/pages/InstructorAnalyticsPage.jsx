@@ -18,6 +18,8 @@ export default function InstructorAnalyticsPage() {
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [nudgingKey, setNudgingKey] = useState('');
+  const [nudgeToast, setNudgeToast] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -61,6 +63,25 @@ export default function InstructorAnalyticsPage() {
       setError(err.response?.data?.message || 'Failed to refresh analytics.');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleSendNudge = async (learner) => {
+    const key = `${learner.courseId}:${learner.studentId}`;
+    setNudgingKey(key);
+    try {
+      await api.post('/analytics/instructor/nudge', {
+        studentId: learner.studentId,
+        courseId: learner.courseId,
+        message: learner.suggestedNudge
+      });
+      setNudgeToast(`Live nudge sent to ${learner.studentName}!`);
+      setTimeout(() => setNudgeToast(''), 3000);
+    } catch {
+      setNudgeToast('Could not send nudge right now.');
+      setTimeout(() => setNudgeToast(''), 3000);
+    } finally {
+      setNudgingKey('');
     }
   };
 
@@ -123,6 +144,12 @@ export default function InstructorAnalyticsPage() {
         </div>
       ) : (
         <div className="space-y-7">
+          {nudgeToast && (
+            <div className="fixed bottom-6 right-6 z-50 bg-[#0f2d1e] text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-emerald-700/50 text-xs sm:text-sm font-semibold">
+              {nudgeToast}
+            </div>
+          )}
+
           {/* 1. Top KPI Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div className="bg-white rounded-3xl p-6 border border-[#e8efe6] shadow-xs flex items-start justify-between">
@@ -446,6 +473,204 @@ export default function InstructorAnalyticsPage() {
                   )}
                 </div>
               )}
+
+              {/* 4. Day 24: Chapter Drop-off Retention Funnel & Quiz Difficulty Index */}
+              {selectedCourse && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  {/* Chapter Drop-off Funnel */}
+                  <div className="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-7 border border-[#e8efe6] shadow-xs space-y-5">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#164e33] block mb-1">
+                        Retention &amp; Time-Spent Telemetry
+                      </span>
+                      <h2 className="text-lg font-extrabold text-[#0f2317]">
+                        Chapter Drop-off Funnel
+                      </h2>
+                    </div>
+
+                    {(selectedCourse.chapterFunnel || []).length === 0 ? (
+                      <p className="text-xs text-gray-500">
+                        Add chapters to inspect student retention across modules.
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        {selectedCourse.chapterFunnel.map((ch) => (
+                          <div key={ch.chapterId} className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold text-[#0f2317] truncate">
+                                Ch {ch.chapterOrder}: {ch.title}
+                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {ch.dropOffRate > 0 && (
+                                  <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
+                                    -{ch.dropOffRate}% drop
+                                  </span>
+                                )}
+                                <span className="text-[11px] font-semibold text-gray-500">
+                                  ~{ch.avgTimeSpentMinutes}m avg
+                                </span>
+                                <span className="font-extrabold text-[#0f2d1e] w-9 text-right">
+                                  {ch.retentionRate}%
+                                </span>
+                              </div>
+                            </div>
+                            <div className="w-full h-3 rounded-full bg-[#edf2ea] overflow-hidden">
+                              <div
+                                style={{ width: `${ch.retentionRate}%` }}
+                                className="h-full rounded-full bg-gradient-to-r from-[#0f2d1e] to-[#c3f53c] transition-all duration-500"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quiz Difficulty Index (> 50% Fail Rate Highlights) */}
+                  <div className="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-7 border border-[#e8efe6] shadow-xs space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#6d28d9] block mb-1">
+                          Assessment Telemetry
+                        </span>
+                        <h2 className="text-lg font-extrabold text-[#0f2317]">
+                          Quiz Difficulty Index
+                        </h2>
+                      </div>
+                      {(selectedCourse.quizMetrics?.hardQuestionCount || 0) > 0 && (
+                        <span className="px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-extrabold">
+                          {selectedCourse.quizMetrics.hardQuestionCount} Hard (&gt;50% Fail)
+                        </span>
+                      )}
+                    </div>
+
+                    {(selectedCourse.quizMetrics?.questionDifficulty || []).length === 0 ? (
+                      <p className="text-xs text-gray-500">
+                        No quiz questions configured or attempted yet for this course.
+                      </p>
+                    ) : (
+                      <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                        {selectedCourse.quizMetrics.questionDifficulty.map((q) => (
+                          <div
+                            key={`${q.lessonId}_${q.questionId}`}
+                            className={`rounded-2xl border p-3.5 space-y-2 ${
+                              q.hardFlagged
+                                ? 'border-red-200 bg-red-50/40'
+                                : 'border-[#edf2ea] bg-[#fbfcfb]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                                  {q.lessonTitle} · Q{q.questionOrder}
+                                </span>
+                                <p className="text-xs font-bold text-[#0f2317] line-clamp-2">
+                                  {q.questionText}
+                                </p>
+                              </div>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                                  q.hardFlagged
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-[#eaf4ec] text-[#164e33]'
+                                }`}
+                              >
+                                {q.failureRate}% fail
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                              <div
+                                style={{ width: `${q.failureRate}%` }}
+                                className={`h-full rounded-full ${
+                                  q.hardFlagged ? 'bg-red-500' : 'bg-[#10b981]'
+                                }`}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Day 24 ML Student Dropout Risk Predictor */}
+              <div className="bg-white rounded-3xl border border-[#e8efe6] shadow-xs overflow-hidden">
+                <div className="p-6 border-b border-[#edf2ea] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#164e33] block mb-1">
+                      ML Dropout Risk Predictor (Logistic Telemetry Model)
+                    </span>
+                    <h2 className="text-lg font-extrabold text-[#0f2317]">
+                      At-Risk Learners &amp; Recommended Nudges
+                    </h2>
+                  </div>
+                  <span className="px-3.5 py-1.5 rounded-full bg-[#fffbeb] border border-amber-200 text-amber-800 text-xs font-extrabold">
+                    {overview.highRiskLearners || 0} High Risk Learners
+                  </span>
+                </div>
+
+                {(analytics?.atRiskLearners || []).length === 0 ? (
+                  <div className="p-8 text-center text-xs sm:text-sm text-gray-500">
+                    No active at-risk learners flagged right now. Predictions update from inactivity
+                    gaps, completion velocity, and quiz attempt scores.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#edf2ea]">
+                    {analytics.atRiskLearners.map((learner) => {
+                      const key = `${learner.courseId}:${learner.studentId}`;
+                      return (
+                        <div
+                          key={key}
+                          className="p-5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#f9fcf6]"
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-extrabold text-[#0f2317]">
+                                {learner.studentName}
+                              </span>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  learner.riskLevel === 'High'
+                                    ? 'bg-red-100 text-red-700'
+                                    : learner.riskLevel === 'Medium'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-[#eaf4ec] text-[#164e33]'
+                                }`}
+                              >
+                                {learner.riskLevel} Risk · {learner.riskScore}%
+                              </span>
+                              <span className="text-xs font-semibold text-gray-500">
+                                {learner.courseTitle} ({learner.progressPercentage}% done)
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5">
+                              {learner.riskFactors.map((factor, fIdx) => (
+                                <span
+                                  key={fIdx}
+                                  className="px-2 py-0.5 rounded-full bg-[#f4f7f2] text-[#354d3e] text-[10px] font-bold"
+                                >
+                                  {factor}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={nudgingKey === key}
+                            onClick={() => handleSendNudge(learner)}
+                            className="px-4 py-2 rounded-full bg-[#0f2d1e] hover:bg-[#1a442e] text-[#c3f53c] text-xs font-extrabold shrink-0 cursor-pointer disabled:opacity-50"
+                          >
+                            {nudgingKey === key ? 'Sending Nudge...' : 'Send Live Nudge →'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

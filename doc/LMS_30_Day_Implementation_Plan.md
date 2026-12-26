@@ -210,15 +210,16 @@ Aapke project mein ye foundational cheezein pehle se setup hain:
 - [x] **Notification Bell Dropdown (`frontend/src/components/NotificationBell.jsx`):** Added across `StudentDashboardPage`, `InstructorLayout`, and `ClassroomPage` with unread badge, read-all toggle, plus Instructor **"Announce"** broadcast modal on `InstructorDashboardPage`.
 - [x] *Verification*: Verified `day23.realtimeNotifications.test.js` (`4/4` passed — announcement fan-out + SSE delivery, live 2->1 learner presence tracking, and notification unread/ownership guards).
 
-#### [ ] Day 24: Drop-off Heatmaps, Quiz Difficulty & ML Student Dropout Risk Predictor
-- [ ] Visual drop-off funnel chart showing chapter-by-chapter student retention & average time-spent telemetry.
-- [ ] Quiz Difficulty Index: Analytics highlighting questions with failure rates > 50%.
-- [ ] **ML Dropout Risk Predictor (`scikit-learn` / telemetry scoring):** Uses `Enrollment.lastAccessedAt` inactivity gap, `Progress.percentage`, and `QuizSubmission` scores to flag **"At-Risk Learners"** (`High` / `Medium` / `Low`) with recommended instructor nudges.
+#### [x] Day 24: Drop-off Heatmaps, Quiz Difficulty & ML Student Dropout Risk Predictor — COMPLETED
+- [x] Chapter drop-off retention funnel & average time-spent telemetry (`buildChapterFunnel` in `backend/services/AnalyticsService.js` + visual funnel bars in `InstructorAnalyticsPage.jsx`).
+- [x] Quiz Difficulty Index (`buildQuizDifficultyMetrics`): Automatically highlights assessment questions with `> 50%` failure rate (`hardFlagged`).
+- [x] **ML Dropout Risk Predictor:** Logistic telemetry model (`predictCourseDropoutRisks`) scoring inactivity gap, progress velocity, and quiz failures into `High`/`Medium`/`Low` risk tiers with live **"Send Live Nudge"** action (`POST /api/analytics/instructor/nudge`).
 
-#### [ ] Day 25: Public Verifiable Certificate Verification Portal
-- [ ] Public route: `/verify-certificate/:certificateId` (bina login ke accessible).
-- [ ] QR code generator linking directly to verification URL.
-- [ ] OpenGraph preview card for LinkedIn/Twitter sharing.
+#### [x] Day 25: Public Verifiable Certificate Verification Portal — COMPLETED
+- [x] Public portal route `/verify-certificate/:certificateId` & `/verify-certificate` (`frontend/src/pages/CertificateVerifyPage.jsx`, accessible without login).
+- [x] Pure ISO-compliant SVG QR code generator (`frontend/src/components/QrCodeMatrix.jsx`) linking directly to verification URL (also embedded in `CertificateModal.jsx`).
+- [x] OpenGraph social share card preview + dynamic `og:*`/`twitter:*` meta tags and 1-click LinkedIn / X / link-copy actions.
+- [x] *Verification*: Verified `day24_25.analyticsAndVerify.test.js` (`5/5` passed — retention funnel `100% -> 33%`, `67%` quiz fail highlight, ML High/Low risk scoring, live nudge, and public certificate verify `200`/`404`).
 
 #### [ ] Day 26: Full-Text Instant Search & Multi-Filters
 - [ ] MongoDB full-text index on `{ title: "text", description: "text", tags: "text" }`.
