@@ -1,6 +1,7 @@
 const express = require('express');
 const {
     getAllPublishedCourses,
+    getCourseSearchSuggestions,
     getCourseBySlug,
     createCourse,
     getInstructorCourses,
@@ -44,7 +45,8 @@ router.put('/:id/curriculum/reorder', protect, restrictTo('instructor', 'admin')
 router.get('/:courseId/lessons/:lessonId/content', checkEnrollment, getLessonContent);
 router.get('/:courseId/lessons/:lessonId/stream', streamLessonAsset);
 
-// Public course browsing routes
+// Public course browsing & instant search routes
+router.get('/suggestions', getCourseSearchSuggestions);
 router.get('/', getAllPublishedCourses);
 router.get('/:slug', getCourseBySlug);
 

@@ -14,18 +14,22 @@ const noteRoutes = require('./routes/noteRoutes');
 const announcementRoutes = require('./routes/announcementRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const realtimeRoutes = require('./routes/realtimeRoutes');
+const reviewRoutes = require('./routes/reviewRoutes');
 const {
     securityHeaders,
     sanitizeRequest,
     createRateLimiter
 } = require('./middleware/security');
+const { createCompressionMiddleware } = require('./middleware/compression');
+const CacheService = require('./services/CacheService');
 const { notFoundHandler, globalErrorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// Global Security, Parsing, Sanitization & Rate-Limiting Middlewares
+// Global Security, Compression, Parsing, Sanitization & Rate-Limiting Middlewares
 app.use(securityHeaders);
 app.use(cors());
+app.use(createCompressionMiddleware());
 app.use(express.json({ limit: '2mb' }));
 app.use(sanitizeRequest);
 
@@ -44,12 +48,21 @@ const authRateLimiter = createRateLimiter({
 
 app.use('/api', apiRateLimiter);
 
-// Base Health Check
+// Base Health & Cache Telemetry Check
 app.get('/', (req, res) => {
     res.json({
         success: true,
         message: 'Axlero LMS API Server is running',
-        version: '1.0.0'
+        version: '2.0.0-master-release'
+    });
+});
+
+app.get('/api/health/cache', (req, res) => {
+    res.json({
+        success: true,
+        version: '2.0.0-master-release',
+        uptimeSeconds: Math.round(process.uptime()),
+        cache: CacheService.getStats()
     });
 });
 
@@ -67,6 +80,7 @@ app.use('/api/notes', noteRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/realtime', realtimeRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 // 404 & Global Exception Handlers
 app.use(notFoundHandler);

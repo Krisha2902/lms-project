@@ -97,6 +97,23 @@ const lessonSchema = new mongoose.Schema(
         isFreePreview: {
             type: Boolean,
             default: false
+        },
+        codePlayground: {
+            enabled: { type: Boolean, default: false },
+            language: {
+                type: String,
+                enum: ['javascript', 'python'],
+                default: 'javascript'
+            },
+            instructions: { type: String, default: '' },
+            starterCode: { type: String, default: '' },
+            testCases: [
+                {
+                    label: { type: String, trim: true },
+                    callExpression: { type: String, trim: true },
+                    expectedOutput: { type: String, trim: true }
+                }
+            ]
         }
     },
     { _id: false }
@@ -171,6 +188,21 @@ const courseSchema = new mongoose.Schema(
             trim: true,
             default: 'English'
         },
+        tags: {
+            type: [String],
+            default: []
+        },
+        averageRating: {
+            type: Number,
+            default: 0,
+            min: 0,
+            max: 5
+        },
+        ratingsCount: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
         price: {
             type: Number,
             default: 0,
@@ -191,10 +223,17 @@ const courseSchema = new mongoose.Schema(
     }
 );
 
-// Fast Performance Compound Indexes (< 200ms API Latency SLA)
+// Fast Performance Compound & Full-Text Indexes (< 200ms API Latency SLA)
 courseSchema.index({ slug: 1 });
 courseSchema.index({ instructorId: 1 });
 courseSchema.index({ isPublished: 1, category: 1 });
+courseSchema.index(
+    { title: 'text', description: 'text', subtitle: 'text', tags: 'text' },
+    {
+        weights: { title: 10, tags: 6, subtitle: 4, description: 2 },
+        name: 'course_full_text_idx'
+    }
+);
 
 // Helper to auto-generate unique slug from title
 courseSchema.pre('save', function () {
