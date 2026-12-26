@@ -7,6 +7,9 @@ import QuizPlayerViewport from '../components/QuizPlayerViewport';
 import CertificateModal from '../components/CertificateModal';
 import LessonCompanionDrawer from '../components/LessonCompanionDrawer';
 import NotificationBell from '../components/NotificationBell';
+import CodePlaygroundPanel from '../components/CodePlaygroundPanel';
+import CourseReviewsPanel from '../components/CourseReviewsPanel';
+import ThemeToggle from '../components/ThemeToggle';
 import ErrorBoundary from '../components/ErrorBoundary';
 import {
   SparkleIcon,
@@ -21,7 +24,10 @@ import {
   PanelLeftIcon,
   XIcon,
   ArrowRightIcon,
-  AwardIcon
+  AwardIcon,
+  TerminalIcon,
+  KeyboardIcon,
+  StarIcon
 } from '../components/Icons';
 
 async function syncLessonCompletionRequest(courseId, lessonId) {
@@ -76,6 +82,11 @@ export default function ClassroomPage() {
   const [seekToRequest, setSeekToRequest] = useState(null);
   const [pauseRequest, setPauseRequest] = useState(null);
   const [activeLearners, setActiveLearners] = useState(1);
+  const [codeLabOpen, setCodeLabOpen] = useState(false);
+  const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [videoControlSignal, setVideoControlSignal] = useState(null);
+  const nextShortcutHandlerRef = useRef(null);
   const qaRealtimeHandlerRef = useRef(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -388,6 +399,62 @@ export default function ClassroomPage() {
   const isNextLocked =
     nextLesson !== null && getLessonStatus(nextLesson, activeIndex + 1) === 'locked';
 
+  useEffect(() => {
+    nextShortcutHandlerRef.current = () => {
+      if (!nextLesson) return;
+      if (isNextLocked) {
+        showToast('Locked: Complete this lesson first to unlock the next lesson.');
+        return;
+      }
+      setActiveLessonId(nextLesson.lessonId);
+      setResumedBanner('');
+      setSearchParams({ lesson: nextLesson.lessonId }, { replace: true });
+      setProgress((prev) => ({ ...prev, currentLessonId: nextLesson.lessonId }));
+      api.patch('/progress/current-lesson', { courseId, lessonId: nextLesson.lessonId }).catch(() => {});
+    };
+  }, [courseId, isNextLocked, nextLesson, setSearchParams]);
+
+  // Day 28: Global Classroom Accessibility Keyboard Shortcuts (Space, J, L, M, N, ?)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const target = e.target;
+      const tag = target?.tagName?.toUpperCase();
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setVideoControlSignal({ action: 'togglePlay', nonce: Date.now() });
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        setVideoControlSignal({ action: 'rewind', nonce: Date.now() });
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setVideoControlSignal({ action: 'forward', nonce: Date.now() });
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setVideoControlSignal({ action: 'toggleMute', nonce: Date.now() });
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        nextShortcutHandlerRef.current?.();
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setShortcutsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const getTypeIcon = (type) => {
     if (type === 'article') return FileTextIcon;
     if (type === 'quiz') return HelpCircleIcon;
@@ -654,6 +721,25 @@ export default function ClassroomPage() {
           </span>
           <button
             type="button"
+            onClick={() => setReviewsModalOpen(true)}
+            aria-label="Open course ratings and reviews"
+            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <StarIcon className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+            <span className="hidden lg:inline">Reviews</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts guide"
+            title="Keyboard Shortcuts (?)"
+            className="hidden sm:inline-flex p-2 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 cursor-pointer transition-colors"
+          >
+            <KeyboardIcon className="w-4 h-4" />
+          </button>
+          <ThemeToggle darkSurface />
+          <button
+            type="button"
             onClick={() => {
               setCompanionTab('qa');
               setCompanionOpen(true);
@@ -796,6 +882,18 @@ export default function ClassroomPage() {
                     )}
                     <button
                       type="button"
+                      onClick={() => setCodeLabOpen((prev) => !prev)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors border ${
+                        codeLabOpen
+                          ? 'bg-[#c3f53c] border-[#0f2d1e] text-[#0f2d1e]'
+                          : 'bg-white border-[#dce4d9] text-[#0f2317] hover:bg-[#f4f7f2]'
+                      }`}
+                    >
+                      <TerminalIcon className="w-3 h-3" />
+                      <span>{codeLabOpen ? 'Hide Code Lab' : 'Code Lab'}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleTakeNoteClick}
                       className="px-3 py-1 rounded-full bg-[#eaf4ec] hover:bg-[#d8ecd9] border border-[#cde3c3] text-[#0f2d1e] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                     >
@@ -842,6 +940,7 @@ export default function ClassroomPage() {
                         onTimeUpdateSeconds={setCurrentVideoTime}
                         seekToRequest={seekToRequest}
                         pauseRequest={pauseRequest}
+                        controlSignal={videoControlSignal}
                       />
                     ) : activeLessonMeta.contentType === 'article' ? (
                       <ArticleReaderViewport
@@ -871,6 +970,15 @@ export default function ClassroomPage() {
                     )}
                   </ErrorBoundary>
                 </div>
+
+                {/* Day 28: Zero-Server-Risk In-Browser Code Playground */}
+                {(codeLabOpen || activeLessonContent?.lesson?.codePlayground?.enabled) && (
+                  <CodePlaygroundPanel
+                    key={activeLessonId}
+                    playgroundConfig={activeLessonContent?.lesson?.codePlayground || null}
+                    lessonTitle={activeLessonMeta.title}
+                  />
+                )}
 
                 {/* Bottom Lesson Stepper Bar */}
                 <div className="bg-white rounded-2xl border border-[#e8efe6] p-4 flex flex-wrap items-center justify-between gap-3">
@@ -974,6 +1082,80 @@ export default function ClassroomPage() {
           }}
           onClose={() => setCompanionOpen(false)}
         />
+      )}
+
+      {/* Day 27: Course Reviews & Verified Rating Modal */}
+      {reviewsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#dce4d9] max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 bg-[#0f2d1e] text-white flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#c3f53c] block">
+                  Verified Reviews &amp; Ratings
+                </span>
+                <h3 className="text-base font-extrabold">{course?.title || 'Course Reviews'}</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close reviews modal"
+                onClick={() => setReviewsModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-white cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto">
+              <CourseReviewsPanel courseId={courseId} courseTitle={course?.title} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Day 28: Accessibility Keyboard Shortcuts Cheat-Sheet */}
+      {shortcutsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Classroom Keyboard Shortcuts"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl border border-[#dce4d9] max-w-md w-full overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 bg-[#0f2d1e] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <KeyboardIcon className="w-4 h-4 text-[#c3f53c]" />
+                <h3 className="text-sm font-extrabold">Classroom Keyboard Shortcuts</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close shortcuts guide"
+                onClick={() => setShortcutsOpen(false)}
+                className="p-1 rounded-full hover:bg-white/10 text-white cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-2.5 text-xs">
+              {[
+                ['Space', 'Play / Pause video player'],
+                ['J', 'Rewind 10 seconds'],
+                ['L', 'Fast-forward 10 seconds'],
+                ['M', 'Mute / Unmute audio'],
+                ['N', 'Go to Next unlocked lesson'],
+                ['?', 'Toggle this shortcuts panel']
+              ].map(([keyLabel, desc]) => (
+                <div
+                  key={keyLabel}
+                  className="flex items-center justify-between py-1.5 border-b border-[#edf2ea] last:border-b-0"
+                >
+                  <span className="text-[#4b5f51] font-medium">{desc}</span>
+                  <kbd className="px-2.5 py-1 rounded-lg bg-[#eaf4ec] border border-[#cde3c3] font-mono font-bold text-[#0f2d1e]">
+                    {keyLabel}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

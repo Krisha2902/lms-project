@@ -58,7 +58,8 @@ export default function VideoPlayerViewport({
   onToggleTheater,
   onTimeUpdateSeconds,
   seekToRequest = null,
-  pauseRequest = null
+  pauseRequest = null,
+  controlSignal = null
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -91,6 +92,21 @@ export default function VideoPlayerViewport({
       videoRef.current.pause();
     }
   }, [pauseRequest]);
+
+  useEffect(() => {
+    if (!controlSignal || !videoRef.current) return;
+    const vid = videoRef.current;
+    if (controlSignal.action === 'togglePlay') {
+      if (vid.paused) vid.play().catch(() => {});
+      else vid.pause();
+    } else if (controlSignal.action === 'rewind') {
+      vid.currentTime = Math.max(0, vid.currentTime - 10);
+    } else if (controlSignal.action === 'forward') {
+      vid.currentTime = Math.min(vid.duration || vid.currentTime + 10, vid.currentTime + 10);
+    } else if (controlSignal.action === 'toggleMute') {
+      vid.muted = !vid.muted;
+    }
+  }, [controlSignal]);
 
   useEffect(() => {
     if (!needsEmbedResolve) return;
@@ -288,6 +304,9 @@ export default function VideoPlayerViewport({
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onEnded={() => setIsPlaying(false)}
+              onVolumeChange={() => {
+                if (videoRef.current) setIsMuted(videoRef.current.muted);
+              }}
               onError={() => setVideoError(true)}
               className="w-full h-full object-contain"
             />

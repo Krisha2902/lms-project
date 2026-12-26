@@ -4,6 +4,8 @@ import api from '../services/api';
 import { useAuth } from '../context/useAuth';
 import CertificateModal from '../components/CertificateModal';
 import NotificationBell from '../components/NotificationBell';
+import ThemeToggle from '../components/ThemeToggle';
+import CourseSearchExplorer from '../components/CourseSearchExplorer';
 import {
   SparkleIcon,
   ArrowRightIcon,
@@ -20,7 +22,6 @@ export default function StudentDashboardPage() {
   const navigate = useNavigate();
 
   const [enrollments, setEnrollments] = useState([]);
-  const [catalogCourses, setCatalogCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [enrollingId, setEnrollingId] = useState(null);
@@ -39,13 +40,9 @@ export default function StudentDashboardPage() {
     let active = true;
     const loadDashboard = async () => {
       try {
-        const [enrollRes, catalogRes] = await Promise.all([
-          api.get('/enrollments/my-courses'),
-          api.get('/courses')
-        ]);
+        const enrollRes = await api.get('/enrollments/my-courses');
         if (!active) return;
         setEnrollments(enrollRes.data?.data?.enrollments || []);
-        setCatalogCourses(catalogRes.data?.data?.courses || []);
       } catch (err) {
         if (!active) return;
         setError(err.response?.data?.message || 'Unable to load your learning dashboard.');
@@ -109,7 +106,6 @@ export default function StudentDashboardPage() {
   const enrolledCourseIds = new Set(
     enrollments.map((e) => e.courseId?._id).filter(Boolean)
   );
-  const discoverCourses = catalogCourses.filter((c) => !enrolledCourseIds.has(c._id));
 
   const recentlyAccessed = enrollments[0] || null;
   const completedCount = enrollments.filter((e) => e.progress?.isCompleted).length;
@@ -159,6 +155,7 @@ export default function StudentDashboardPage() {
           </nav>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <NotificationBell
               onRealtimeEvent={(eventName, payload) => {
                 if (eventName === 'notification:new' && payload?.notification?.title) {
@@ -433,82 +430,25 @@ export default function StudentDashboardPage() {
           )}
         </section>
 
-        {/* Discover & Enroll in Published Catalog */}
+        {/* Discover & Instant Search Published Catalog (Day 26 + Day 27) */}
         <section id="explore-catalog" className="pt-4 border-t border-[#edf2ea]">
           <div className="flex items-center justify-between mb-6">
             <div>
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#164e33] mb-1">
                 <GlobeIcon className="w-3.5 h-3.5" />
-                <span>Course Catalog</span>
+                <span>Instant Course Explorer</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-[#0f2317]">
-                Explore Published Courses
+                Explore &amp; Filter Published Courses
               </h2>
             </div>
           </div>
 
-          {discoverCourses.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-[#e8efe6] p-8 text-center text-sm text-[#55695b]">
-              {catalogCourses.length === 0
-                ? 'No published courses in the catalog yet. Instructors can publish courses from Instructor Studio.'
-                : 'You are already enrolled in every published course!'}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {discoverCourses.map((course) => {
-                const lessonTotal = (course.chapters || []).reduce(
-                  (sum, ch) => sum + (ch.lessons ? ch.lessons.length : 0),
-                  0
-                );
-                return (
-                  <div
-                    key={course._id}
-                    className="bg-white rounded-3xl border border-[#e8efe6] p-6 shadow-xs flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#164e33] bg-[#eaf4ec] px-2.5 py-1 rounded-full">
-                          {course.category}
-                        </span>
-                        <span className="text-xs font-bold text-[#0f2317]">
-                          {course.price > 0 ? `$${course.price}` : 'Free'}
-                        </span>
-                      </div>
-                      <h3 className="text-lg font-bold text-[#0f2317] mb-1.5">
-                        {course.title}
-                      </h3>
-                      <p className="text-xs text-[#55695b] mb-4 line-clamp-2">
-                        {course.subtitle || `${course.level} level structured curriculum`}
-                      </p>
-                      <div className="text-xs text-gray-500 flex items-center gap-3 mb-5">
-                        <span>{course.chapters?.length || 0} chapters</span>
-                        <span>·</span>
-                        <span>{lessonTotal} lessons</span>
-                        {course.instructorId?.name && (
-                          <>
-                            <span>·</span>
-                            <span>By {course.instructorId.name}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={enrollingId === course._id}
-                      onClick={() => handleEnroll(course)}
-                      className="w-full bg-[#c3f53c] hover:bg-[#b0e828] disabled:opacity-60 text-[#0f2d1e] font-bold text-xs sm:text-sm py-2.5 px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <span>
-                        {enrollingId === course._id ? 'Enrolling...' : 'Enroll Now'}
-                      </span>
-                      <ArrowRightIcon className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <CourseSearchExplorer
+            enrolledCourseIds={enrolledCourseIds}
+            enrollingId={enrollingId}
+            onEnroll={handleEnroll}
+          />
         </section>
       </main>
 

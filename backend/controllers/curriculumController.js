@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
+const CacheService = require('../services/CacheService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { normalizeAndValidateQuiz } = require('../utils/quizValidator');
 
@@ -68,6 +69,8 @@ const addChapter = async (req, res) => {
             .select('chapters')
             .lean();
 
+        await CacheService.invalidateCourseCatalogCache();
+
         return sendSuccess(res, 201, 'Chapter added atomically', {
             chapter: newChapter,
             chapters: updatedCourse.chapters
@@ -122,6 +125,8 @@ const updateChapter = async (req, res) => {
 
         const updatedChapter = updatedCourse.chapters.find((c) => c.chapterId === chapterId);
 
+        await CacheService.invalidateCourseCatalogCache();
+
         return sendSuccess(res, 200, 'Chapter updated atomically', {
             chapter: updatedChapter,
             chapters: updatedCourse.chapters
@@ -154,6 +159,8 @@ const deleteChapter = async (req, res) => {
             .select('chapters')
             .lean();
 
+        await CacheService.invalidateCourseCatalogCache();
+
         return sendSuccess(res, 200, 'Chapter removed atomically', {
             chapters: updatedCourse.chapters
         });
@@ -166,8 +173,16 @@ const deleteChapter = async (req, res) => {
 const addLesson = async (req, res) => {
     try {
         const { id, chapterId } = req.params;
-        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview, quiz } =
-            req.body;
+        const {
+            title,
+            contentType,
+            videoUrl,
+            textContent,
+            durationMinutes,
+            isFreePreview,
+            quiz,
+            codePlayground
+        } = req.body;
 
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
@@ -222,6 +237,18 @@ const addLesson = async (req, res) => {
             videoUrl: typeof videoUrl === 'string' ? videoUrl.trim() : '',
             textContent: typeof textContent === 'string' ? textContent.trim() : '',
             quiz: resolvedType === 'quiz' ? validatedQuiz : null,
+            codePlayground:
+                codePlayground && codePlayground.enabled
+                    ? {
+                          enabled: true,
+                          language: codePlayground.language === 'python' ? 'python' : 'javascript',
+                          instructions: String(codePlayground.instructions || '').trim(),
+                          starterCode: String(codePlayground.starterCode || ''),
+                          testCases: Array.isArray(codePlayground.testCases)
+                              ? codePlayground.testCases.slice(0, 10)
+                              : []
+                      }
+                    : { enabled: false },
             durationMinutes: parsedDuration,
             isFreePreview: Boolean(isFreePreview)
         };
@@ -233,6 +260,8 @@ const addLesson = async (req, res) => {
         )
             .select('chapters')
             .lean();
+
+        await CacheService.invalidateCourseCatalogCache();
 
         return sendSuccess(res, 201, 'Lesson added atomically', {
             lesson: newLesson,
@@ -247,8 +276,17 @@ const addLesson = async (req, res) => {
 const updateLesson = async (req, res) => {
     try {
         const { id, chapterId, lessonId } = req.params;
-        const { title, contentType, videoUrl, textContent, durationMinutes, isFreePreview, order, quiz } =
-            req.body;
+        const {
+            title,
+            contentType,
+            videoUrl,
+            textContent,
+            durationMinutes,
+            isFreePreview,
+            order,
+            quiz,
+            codePlayground
+        } = req.body;
 
         const { course, error } = await verifyCourseOwnership(id, req.user);
         if (error) {
@@ -314,6 +352,20 @@ const updateLesson = async (req, res) => {
                 setFields['chapters.$[ch].lessons.$[les].quiz'] = quizCheck.quiz;
             }
         }
+        if (codePlayground !== undefined) {
+            setFields['chapters.$[ch].lessons.$[les].codePlayground'] =
+                codePlayground && codePlayground.enabled
+                    ? {
+                          enabled: true,
+                          language: codePlayground.language === 'python' ? 'python' : 'javascript',
+                          instructions: String(codePlayground.instructions || '').trim(),
+                          starterCode: String(codePlayground.starterCode || ''),
+                          testCases: Array.isArray(codePlayground.testCases)
+                              ? codePlayground.testCases.slice(0, 10)
+                              : []
+                      }
+                    : { enabled: false };
+        }
 
         if (Object.keys(setFields).length === 0) {
             return sendError(res, 400, 'No valid lesson fields provided to update');
@@ -335,6 +387,8 @@ const updateLesson = async (req, res) => {
 
         const updatedChapter = updatedCourse.chapters.find((c) => c.chapterId === chapterId);
         const updatedLesson = updatedChapter?.lessons.find((l) => l.lessonId === lessonId);
+
+        await CacheService.invalidateCourseCatalogCache();
 
         return sendSuccess(res, 200, 'Lesson updated atomically without modifying siblings', {
             lesson: updatedLesson,
@@ -372,6 +426,8 @@ const deleteLesson = async (req, res) => {
         )
             .select('chapters')
             .lean();
+
+        await CacheService.invalidateCourseCatalogCache();
 
         return sendSuccess(res, 200, 'Lesson deleted atomically', {
             chapters: updatedCourse.chapters
@@ -447,6 +503,8 @@ const syncCurriculumOrder = async (req, res) => {
             .select('chapters')
             .lean();
 
+        await CacheService.invalidateCourseCatalogCache();
+
         return sendSuccess(res, 200, 'Curriculum structure saved', {
             chapters: updatedCourse.chapters
         });
@@ -501,6 +559,8 @@ const saveLessonQuiz = async (req, res) => {
 
         const updatedChapter = updatedCourse.chapters.find((c) => c.chapterId === chapterId);
         const updatedLesson = updatedChapter?.lessons.find((l) => l.lessonId === lessonId);
+
+        await CacheService.invalidateCourseCatalogCache();
 
         return sendSuccess(res, 200, 'Quiz question bank saved atomically', {
             quiz: updatedLesson?.quiz || quizCheck.quiz,

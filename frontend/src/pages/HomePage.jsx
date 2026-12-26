@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import ThemeToggle from '../components/ThemeToggle';
 import {
   SparkleIcon,
   ArrowRightIcon,
@@ -146,6 +147,7 @@ export default function HomePage() {
 
           {/* Right Action Buttons */}
           <div className="hidden sm:flex items-center gap-4">
+            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <div className="flex items-center gap-2.5 bg-white border border-[#e2e8e0] rounded-full pl-1.5 pr-3.5 py-1 shadow-2xs">
@@ -719,13 +721,13 @@ export default function HomePage() {
               </h2>
             </div>
 
-            <button
-              onClick={() => showToast('Showing all 250+ expert courses')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 text-white hover:bg-white/10 text-sm font-semibold transition-all duration-200 self-start md:self-auto cursor-pointer"
+            <Link
+              to="/courses"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 text-white hover:bg-white/10 text-sm font-semibold transition-all duration-200 self-start md:self-auto"
             >
               <span>View all courses</span>
               <ArrowRightIcon className="w-4 h-4 text-white" />
-            </button>
+            </Link>
           </div>
 
           {/* 3 Course Cards Grid */}

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Course = require('../models/Course');
 const Enrollment = require('../models/Enrollment');
+const CacheService = require('../services/CacheService');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const {
     isEmbedVideoUrl,
@@ -11,34 +12,226 @@ const {
 } = require('../utils/assetSigner');
 const { redactQuizAnswers } = require('../utils/quizValidator');
 
-// Get all published courses (public endpoint, lean & fast for < 200ms SLA)
+const LISTING_PROJECTION =
+    'title slug subtitle description category level price tags averageRating ratingsCount thumbnailUrl instructorId createdAt chapters.title chapters.order chapters.lessons.title chapters.lessons.durationMinutes chapters.lessons.isFreePreview';
+
+function computeCourseSummaryMetrics(course) {
+    let totalDurationMinutes = 0;
+    let lessonCount = 0;
+    for (const ch of course.chapters || []) {
+        for (const les of ch.lessons || []) {
+            lessonCount += 1;
+            totalDurationMinutes += Number(les.durationMinutes || 0);
+        }
+    }
+    return {
+        ...course,
+        lessonCount,
+        totalDurationMinutes
+    };
+}
+
+function scoreSearchMatch(course, tokens) {
+    if (!tokens.length) return 1;
+    const title = String(course.title || '').toLowerCase();
+    const subtitle = String(course.subtitle || '').toLowerCase();
+    const category = String(course.category || '').toLowerCase();
+    const description = String(course.description || '').toLowerCase();
+    const tags = Array.isArray(course.tags) ? course.tags.join(' ').toLowerCase() : '';
+
+    let totalScore = 0;
+    for (const tok of tokens) {
+        let tokenScore = 0;
+        if (title.includes(tok)) tokenScore += title.startsWith(tok) ? 14 : 10;
+        if (tags.includes(tok)) tokenScore += 6;
+        if (category.includes(tok)) tokenScore += 5;
+        if (subtitle.includes(tok)) tokenScore += 4;
+        if (description.includes(tok)) tokenScore += 2;
+        if (tokenScore === 0) return 0; // require every search token to match somewhere
+        totalScore += tokenScore;
+    }
+    return totalScore;
+}
+
+// Get all published courses with Day 26 instant full-text search & Day 29 Redis/Memory cache
 const getAllPublishedCourses = async (req, res) => {
+    const startNs = performance.now();
     try {
-        const { category, level } = req.query;
+        const {
+            q,
+            search,
+            category,
+            level,
+            priceType,
+            minDuration,
+            maxDuration,
+            sort
+        } = req.query;
+
+        const cacheKey = `courses:catalog:${JSON.stringify({
+            q: q ?? search ?? '',
+            category: category || 'all',
+            level: level || 'all',
+            priceType: priceType || 'all',
+            minDuration: minDuration || '',
+            maxDuration: maxDuration || '',
+            sort: sort || ''
+        })}`;
+
+        const cached = await CacheService.get(cacheKey);
+        if (cached) {
+            const elapsedMs = Math.max(0.1, Number((performance.now() - startNs).toFixed(2)));
+            res.setHeader('X-Cache', 'HIT');
+            res.setHeader('X-Response-Time-Ms', String(elapsedMs));
+            return sendSuccess(res, 200, 'Courses retrieved successfully', cached);
+        }
+
         const filter = { isPublished: true };
+        if (category && category !== 'all') filter.category = category;
+        if (level && level !== 'all') filter.level = level;
 
-        if (category) filter.category = category;
-        if (level) filter.level = level;
+        if (priceType === 'free') {
+            filter.price = 0;
+        } else if (priceType === 'paid') {
+            filter.price = { $gt: 0 };
+        }
 
-        // Projection: exclude heavy text contents for listing speed
-        const courses = await Course.find(filter)
-            .select('title slug subtitle category level price thumbnailUrl instructorId chapters.title chapters.order chapters.lessons.title chapters.lessons.durationMinutes chapters.lessons.isFreePreview')
+        const rawQuery = typeof (q ?? search) === 'string' ? (q ?? search).trim() : '';
+
+        // Fast MongoDB lean query (< 200ms SLA)
+        const rawCourses = await Course.find(filter)
+            .select(LISTING_PROJECTION)
             .populate('instructorId', 'name avatar')
             .lean();
 
-        return sendSuccess(res, 200, 'Courses retrieved successfully', {
-            count: courses.length,
-            courses
+        const tokens = rawQuery
+            .toLowerCase()
+            .split(/\s+/)
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+        const minDur = minDuration !== undefined && minDuration !== '' ? Number(minDuration) : null;
+        const maxDur = maxDuration !== undefined && maxDuration !== '' ? Number(maxDuration) : null;
+
+        let enriched = (rawCourses || []).map((course) => {
+            const withMetrics = computeCourseSummaryMetrics(course);
+            return {
+                ...withMetrics,
+                _relevance: scoreSearchMatch(withMetrics, tokens)
+            };
         });
+
+        if (tokens.length > 0) {
+            enriched = enriched.filter((c) => c._relevance > 0);
+        }
+
+        if (minDur !== null && !Number.isNaN(minDur)) {
+            enriched = enriched.filter((c) => c.totalDurationMinutes >= minDur);
+        }
+        if (maxDur !== null && !Number.isNaN(maxDur)) {
+            enriched = enriched.filter((c) => c.totalDurationMinutes <= maxDur);
+        }
+
+        // Apply multi-criteria sorting
+        const sortMode = sort || (tokens.length > 0 ? 'relevance' : 'newest');
+        enriched.sort((a, b) => {
+            if (sortMode === 'relevance' && tokens.length > 0 && b._relevance !== a._relevance) {
+                return b._relevance - a._relevance;
+            }
+            if (sortMode === 'rating') {
+                return (b.averageRating || 0) - (a.averageRating || 0) || (b.ratingsCount || 0) - (a.ratingsCount || 0);
+            }
+            if (sortMode === 'price_asc') {
+                return (a.price || 0) - (b.price || 0);
+            }
+            if (sortMode === 'price_desc') {
+                return (b.price || 0) - (a.price || 0);
+            }
+            if (sortMode === 'duration_asc') {
+                return (a.totalDurationMinutes || 0) - (b.totalDurationMinutes || 0);
+            }
+            if (sortMode === 'duration_desc') {
+                return (b.totalDurationMinutes || 0) - (a.totalDurationMinutes || 0);
+            }
+            return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        });
+
+        const cleanCourses = enriched.map(({ _relevance, ...rest }) => rest);
+        const responseData = {
+            count: cleanCourses.length,
+            courses: cleanCourses
+        };
+
+        await CacheService.set(cacheKey, responseData, 120);
+        const elapsedMs = Math.max(0.1, Number((performance.now() - startNs).toFixed(2)));
+        res.setHeader('X-Cache', 'MISS');
+        res.setHeader('X-Response-Time-Ms', String(elapsedMs));
+
+        return sendSuccess(res, 200, 'Courses retrieved successfully', responseData);
     } catch (error) {
         return sendError(res, 500, 'Failed to fetch courses', error);
     }
 };
 
-// Get single course by slug
+// GET /api/courses/suggestions?q=... -> Fast debounced autocomplete endpoint (cached)
+const getCourseSearchSuggestions = async (req, res) => {
+    const startNs = performance.now();
+    try {
+        const rawQuery = typeof req.query?.q === 'string' ? req.query.q.trim() : '';
+        if (rawQuery.length < 2) {
+            return sendSuccess(res, 200, 'Suggestions retrieved', { suggestions: [] });
+        }
+
+        const cacheKey = `courses:suggestions:${rawQuery.toLowerCase()}`;
+        const cached = await CacheService.get(cacheKey);
+        if (cached) {
+            res.setHeader('X-Cache', 'HIT');
+            res.setHeader('X-Response-Time-Ms', String(Math.max(0.1, Number((performance.now() - startNs).toFixed(2)))));
+            return sendSuccess(res, 200, 'Search suggestions retrieved', cached);
+        }
+
+        const courses = await Course.find({ isPublished: true })
+            .select('title slug subtitle category level price tags averageRating ratingsCount')
+            .lean();
+
+        const tokens = rawQuery
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean);
+
+        const suggestions = (courses || [])
+            .map((course) => ({
+                ...course,
+                _score: scoreSearchMatch(course, tokens)
+            }))
+            .filter((item) => item._score > 0)
+            .sort((a, b) => b._score - a._score)
+            .slice(0, 6)
+            .map(({ _score, ...clean }) => clean);
+
+        const payload = { suggestions };
+        await CacheService.set(cacheKey, payload, 60);
+        res.setHeader('X-Cache', 'MISS');
+        res.setHeader('X-Response-Time-Ms', String(Math.max(0.1, Number((performance.now() - startNs).toFixed(2)))));
+
+        return sendSuccess(res, 200, 'Search suggestions retrieved', payload);
+    } catch (error) {
+        return sendError(res, 500, 'Failed to fetch course suggestions', error);
+    }
+};
+
+// Get single course by slug (cached)
 const getCourseBySlug = async (req, res) => {
+    const startNs = performance.now();
     try {
         const { slug } = req.params;
+        const cacheKey = `courses:slug:${String(slug || '').toLowerCase()}`;
+        const cached = await CacheService.get(cacheKey);
+        if (cached) {
+            res.setHeader('X-Cache', 'HIT');
+            res.setHeader('X-Response-Time-Ms', String(Math.max(0.1, Number((performance.now() - startNs).toFixed(2)))));
+            return sendSuccess(res, 200, 'Course details retrieved successfully', cached);
+        }
 
         const course = await Course.findOne({ slug })
             .populate('instructorId', 'name avatar email')
@@ -50,8 +243,12 @@ const getCourseBySlug = async (req, res) => {
 
         // Redact locked lesson assets (videoUrl & textContent) for public/non-enrolled responses
         const safeCourse = redactCourseAssets(course);
+        const payload = { course: safeCourse };
+        await CacheService.set(cacheKey, payload, 120);
+        res.setHeader('X-Cache', 'MISS');
+        res.setHeader('X-Response-Time-Ms', String(Math.max(0.1, Number((performance.now() - startNs).toFixed(2)))));
 
-        return sendSuccess(res, 200, 'Course details retrieved successfully', { course: safeCourse });
+        return sendSuccess(res, 200, 'Course details retrieved successfully', payload);
     } catch (error) {
         return sendError(res, 500, 'Failed to retrieve course', error);
     }
@@ -67,6 +264,7 @@ const createCourse = async (req, res) => {
             category,
             level,
             language,
+            tags,
             price,
             thumbnailUrl
         } = req.body;
@@ -105,6 +303,16 @@ const createCourse = async (req, res) => {
             return sendError(res, 400, 'Thumbnail must be a valid http(s) URL or uploaded image');
         }
 
+        const normalizedTags = Array.isArray(tags)
+            ? tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12)
+            : typeof tags === 'string'
+                ? tags
+                      .split(',')
+                      .map((t) => t.trim())
+                      .filter(Boolean)
+                      .slice(0, 12)
+                : [];
+
         const course = await Course.create({
             title: cleanTitle,
             subtitle: typeof subtitle === 'string' ? subtitle.trim() : '',
@@ -112,6 +320,7 @@ const createCourse = async (req, res) => {
             category: cleanCategory,
             level: level || 'Beginner',
             language: typeof language === 'string' && language.trim() ? language.trim() : 'English',
+            tags: normalizedTags,
             price: parsedPrice,
             thumbnailUrl: typeof thumbnailUrl === 'string' ? thumbnailUrl.trim() : '',
             instructorId: req.user._id,
@@ -283,6 +492,8 @@ const toggleCoursePublish = async (req, res) => {
             .select('title slug category level price isPublished updatedAt')
             .lean();
 
+        await CacheService.invalidateCourseCatalogCache(updatedCourse?.slug || null);
+
         return sendSuccess(
             res,
             200,
@@ -366,6 +577,7 @@ const getLessonContent = async (req, res) => {
                     targetLesson.contentType === 'quiz' && targetLesson.quiz
                         ? redactQuizAnswers(targetLesson.quiz)
                         : null,
+                codePlayground: targetLesson.codePlayground?.enabled ? targetLesson.codePlayground : null,
                 durationMinutes: targetLesson.durationMinutes,
                 isFreePreview: targetLesson.isFreePreview,
                 assetProtected: true,
@@ -439,6 +651,7 @@ const streamLessonAsset = async (req, res) => {
 
 module.exports = {
     getAllPublishedCourses,
+    getCourseSearchSuggestions,
     getCourseBySlug,
     createCourse,
     getInstructorCourses,
